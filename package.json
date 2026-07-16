@@ -1,0 +1,49 @@
+{
+  "name": "edutrack-system",
+  "version": "1.0.8",
+  "description": "نظام إدارة الدروس الخصوصية الأذكى",
+  "author": "EduTrack Solutions",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder"
+  },
+  "build": {
+    "appId": "com.shefo.edutrack",
+    "productName": "EduTrack System",
+    "copyright": "Copyright © 2026 EduTrack",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "ma9248290-collab",
+        "repo": "system-EduTrack-1.0.1"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "EduTrack System",
+      "installerIcon": "icon.ico",
+      "uninstallerIcon": "icon.ico",
+      "uninstallDisplayName": "إزالة EduTrack"
+    }
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "electron-updater": "^6.1.7",
+    "express": "^5.2.1",
+    "qrcode-terminal": "^0.12.0",
+    "whatsapp-web.js": "^1.34.7"
+  },
+  "devDependencies": {
+    "electron": "^28.0.0",
+    "electron-builder": "^24.9.1"
+  }
+}

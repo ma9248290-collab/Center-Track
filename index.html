@@ -1,0 +1,2209 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة تحكم المدرس | EduTrack</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+</head>
+<body>
+
+    <div id="toast-container"></div>
+
+
+
+    <!-- شريط إنذار انتهاء الباقة -->
+    <div id="expiration-banner" class="no-print" style="display: none; background-color: var(--danger-color); color: white; text-align: center; padding: 12px; font-weight: bold; font-size: 15px; position: sticky; top: 0; z-index: 99998; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+        ⚠️ تنبيه هام: اشتراكك في نظام EduTrack سينتهي خلال <span id="expire-days" style="font-size: 18px; text-decoration: underline;">0</span> أيام. يرجى التواصل مع الإدارة لتجديد الاشتراك لضمان عدم توقف النظام!
+    </div>
+
+    <!-- شاشة تفعيل البرنامج المطورة 🔐 -->
+    <div id="activation-screen" class="login-overlay" style="display: none; z-index: 9999;">
+        <div class="login-card" style="width: 450px; max-height: 90vh; overflow-y: auto;">
+            <h2 class="logo" style="margin-bottom: 5px;">EduTrack <span class="dot">.</span></h2>
+            <p style="color: var(--text-muted); margin-bottom: 20px;">تفعيل النسخة وتأسيس الحساب</p>
+            
+            <div style="background: rgba(59, 130, 246, 0.1); padding: 15px; border-radius: 10px; margin-bottom: 20px; border: 1px solid var(--primary-color);">
+                <h3 style="color: var(--primary-color); margin-bottom: 10px; font-size: 16px;">1. بيانات الترخيص</h3>
+                <input type="text" id="licenseKeyInput" class="custom-input" placeholder="كود التفعيل (License Key)" style="margin-bottom: 10px; text-align: center;">
+                
+                <a href="landing.html#pricing" target="_blank" style="display: block; text-align: center; margin-bottom: 15px; padding: 10px; background: rgba(16, 185, 129, 0.15); color: #059669; border: 1px dashed #10b981; border-radius: 8px; text-decoration: none; font-size: 14px; font-weight: bold; transition: 0.3s;" onmouseover="this.style.background='#10b981'; this.style.color='white';" onmouseout="this.style.background='rgba(16, 185, 129, 0.15)'; this.style.color='#059669';">
+                    🛒 معندكش كود تفعيل؟ اضغط هنا للاشتراك
+                </a>
+
+                <div style="display: flex; gap: 10px;">
+                    <input type="text" id="actTeacherName" class="custom-input" placeholder="اسم المدرس">
+                    <input type="text" id="actCenterName" class="custom-input" placeholder="اسم السنتر">
+                </div>
+            </div>
+
+            <div style="background: rgba(16, 185, 129, 0.1); padding: 15px; border-radius: 10px; margin-bottom: 20px; border: 1px solid var(--success-color);">
+                <h3 style="color: var(--success-color); margin-bottom: 10px; font-size: 16px;">2. بيانات الدخول</h3>
+                <input type="text" id="newAdminUser" class="custom-input" placeholder="اسم المستخدم الجديد" style="margin-bottom: 10px;">
+                <input type="password" id="newAdminPass" class="custom-input" placeholder="كلمة المرور الجديدة">
+            </div>
+
+            <div style="background: rgba(139, 92, 246, 0.1); padding: 15px; border-radius: 10px; margin-bottom: 20px; border: 1px solid var(--exam-color);">
+                <h3 style="color: var(--exam-color); margin-bottom: 10px; font-size: 16px;">3. رمز الإدارة (PIN)</h3>
+                <input type="password" id="newAdminPin" class="custom-input" placeholder="رقم سري للإدارة (4 أرقام)" maxlength="4" style="text-align: center;">
+            </div>
+
+            <button onclick="activateSoftware()" class="save-btn" style="width: 100%;">تفعيل وتأمين النظام 🚀</button>
+            <p id="activationError" style="color: var(--danger-color); margin-top: 15px; display: none;"></p>
+            <div style="text-align: center; margin-top: 15px;">
+                <a href="#" onclick="showLoginScreen()" style="color: var(--text-muted); text-decoration: none; font-size: 14px;">🔙 العودة لتسجيل الدخول</a>
+            </div>
+        </div>
+    </div>
+
+
+        <!-- شاشة إيقاف الترخيص (Kill Switch) -->
+    <div id="suspended-screen" class="login-overlay" style="display: none; z-index: 99999; background-color: rgba(20, 0, 0, 0.95);">
+        <div class="login-card" style="width: 450px; text-align: center; border-top: 5px solid var(--danger-color);">
+            <div class="octo-mascot octo-error" style="margin: 0 auto 15px auto; display: block; width: 100px; height: 100px;"></div>
+            <h2 style="color: var(--danger-color); margin: 15px 0;">تم إيقاف النسخة!</h2>
+            <p style="font-size: 16px; color: var(--text-muted); margin-bottom: 20px;">عفواً، تم إيقاف ترخيص استخدام هذا النظام من قبل الإدارة العليا. يرجى التواصل مع الدعم الفني أو تجديد الاشتراك لاستعادة الوصول لبياناتك.</p>
+            <p style="font-size: 14px; color: var(--primary-color); font-weight: bold;">تواصل معنا: 01288599712</p>
+        </div>
+    </div>
+
+
+    <div id="login-screen" class="login-overlay">
+        <div class="login-card">
+        <div style="text-align: center; margin-top: 10px; margin-bottom: 0;">
+    <!-- الأخطبوط اللي بيشاور (متوسط الحجم وجوه الكارت) -->
+    <div class="octo-mascot octo-welcome" style="width: 90px; height: 90px;"></div>
+</div>
+            <h2 class="logo" style="margin-bottom: 10px;">EduTrack <span class="dot">.</span></h2>
+<p style="color: var(--text-muted); margin-bottom: 30px;">نظام إدارة السنتر التعليمي الشامل</p>
+            <h3 style="margin-bottom: 20px; color: var(--text-main);">تسجيل الدخول</h3>
+            <form id="loginForm">
+                <div class="input-group" style="text-align: right;">
+                    <label style="color: #10b981; font-weight: bold;">كود السنتر (License Key)</label>
+                    <input type="text" id="loginCenterCode" required class="custom-input" placeholder="اطلب الكود من الإدارة">
+                </div>
+                
+                <div class="input-group" style="text-align: right;">
+                    <label>اسم المستخدم</label>
+                    <input type="text" id="loginUsername" required class="custom-input" placeholder="مثال: shefo">
+                </div>
+                <div class="input-group" style="text-align: right;">
+                    <label>كلمة المرور</label>
+                    <input type="password" id="loginPassword" required class="custom-input" placeholder="••••••••">
+                </div>
+                
+                <div style="display: flex; align-items: center; gap: 8px; margin-top: 10px; direction: rtl;">
+                    <input type="checkbox" id="rememberMeCheck" style="width: 16px; height: 16px; accent-color: var(--primary-color); cursor: pointer;">
+                    <label for="rememberMeCheck" style="color: var(--text-muted); cursor: pointer; font-size: 14px; margin: 0;">تذكرني على هذا الجهاز</label>
+                </div>
+                
+                <button type="submit" class="save-btn" style="margin-top: 20px; font-size: 16px; width: 100%;">دخول النظام 🚀</button>
+            </form>
+            <p id="loginError" style="color: var(--danger-color); margin-top: 15px; display: none; font-weight: bold;">البيانات غير صحيحة!</p>
+            
+            <div style="text-align: center; margin-top: 20px; border-top: 1px solid var(--border-color); padding-top: 15px; display: flex; flex-direction: column; gap: 10px;">
+                <a href="#" onclick="showActivationScreen()" style="color: var(--primary-color); font-weight: bold; text-decoration: none; font-size: 15px; padding: 8px; border-radius: 8px; border: 1px solid rgba(59, 130, 246, 0.3);">
+                    🔑 تفعيل النسخة (معي كود بالفعل)
+                </a>
+                
+                <a href="landing.html#pricing" target="_blank" style="color: var(--success-color); font-weight: bold; text-decoration: none; font-size: 15px; background: rgba(16, 185, 129, 0.1); padding: 8px; border-radius: 8px; border: 1px solid rgba(16, 185, 129, 0.3);">
+                    🛒 شراء كود تفعيل جديد
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="dashboard-container" id="main-app" style="display: none;">
+        
+        <aside class="sidebar no-print">
+            <div style="display: flex; align-items: center; justify-content: center; gap: -10px; margin-bottom: 30px;">
+                <div class="octo-mascot octo-welcome" style="width: 65px; height: 65px; min-width: 65px; margin: 0;"></div>
+                <h2 class="logo" style="margin: 0;">EduTrack</h2>
+            </div>
+
+            <style>
+                /* 🎨 استايل القوائم المنسدلة (تم حل مشكلة السهم والتناسق) */
+                .sidebar .nav-links { display: flex; flex-direction: column; gap: 5px; padding: 0; margin: 0; list-style: none; }
+                .sidebar .nav-links > li { width: 100%; margin: 0; padding: 0; border: none; }
+                .sidebar .nav-links > li > a { display: block; padding: 12px 15px; border-radius: 8px; color: var(--text-main); font-weight: bold; text-decoration: none; transition: 0.3s; border: none; }
+                .sidebar .nav-links > li.active > a { background: rgba(59, 130, 246, 0.1); color: var(--primary-color); border-right: 4px solid var(--primary-color); }
+                .sidebar .nav-links > li > a:hover { background: var(--hover-bg); color: var(--primary-color); }
+
+                .nav-dropdown { display: flex !important; flex-direction: column !important; padding: 0 !important; background: transparent !important; border: none !important; margin: 0 !important; }
+                .dropdown-toggle { 
+                    display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important; justify-content: space-between !important; align-items: center !important; 
+                    padding: 12px 15px; color: var(--text-main); text-decoration: none; 
+                    border-radius: 8px; font-weight: bold; transition: 0.3s; cursor: pointer;
+                    border: none; width: 100%; box-sizing: border-box;
+                }
+                .dropdown-toggle:hover { background: rgba(59, 130, 246, 0.1); color: var(--primary-color); }
+                .dropdown-arrow { font-size: 11px; transition: transform 0.3s ease; display: inline-block; margin-right: auto; }
+                .nav-dropdown.open .dropdown-arrow { transform: rotate(180deg); }
+                .nav-dropdown.open .dropdown-toggle { background: rgba(59, 130, 246, 0.05); color: var(--primary-color); border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+                
+                .dropdown-menu { 
+                    display: none; flex-direction: column; list-style: none; padding: 5px 15px 10px 0; 
+                    margin: 0; border-right: 2px solid var(--border-color); margin-right: 15px;
+                    background: rgba(59, 130, 246, 0.02); border-bottom-left-radius: 8px; border-bottom-right-radius: 8px;
+                }
+                .nav-dropdown.open .dropdown-menu { display: flex; animation: slideDown 0.3s ease; }
+                .dropdown-menu li { padding: 0; margin: 2px 0; border: none; }
+                .dropdown-menu li a { 
+                    display: block; padding: 10px 15px; color: var(--text-muted); text-decoration: none; 
+                    border-radius: 6px; font-size: 14px; transition: 0.2s; font-weight: bold; border: none;
+                }
+                .dropdown-menu li a:hover { background: var(--hover-bg); color: var(--primary-color); padding-right: 20px; }
+                .dropdown-menu li.active a { color: var(--primary-color); font-weight: 900; background: rgba(59, 130, 246, 0.1); border-right: 3px solid var(--primary-color); }
+                @keyframes slideDown { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+            </style>
+
+            <script>
+                // ⚙️ جافاسكريبت لفتح وقفل القوائم
+                function toggleSidebarDropdown(element) {
+                    let parentLi = element.parentElement;
+                    document.querySelectorAll('.nav-dropdown').forEach(dropdown => {
+                        if (dropdown !== parentLi) dropdown.classList.remove('open');
+                    });
+                    parentLi.classList.toggle('open');
+                }
+            </script>
+
+            <ul class="nav-links">
+                <li id="nav-dashboard" class="active"><a href="#" onclick="switchPage('dashboard')">الرئيسية 📊</a></li>
+                <li id="nav-schedule"><a href="#" onclick="switchPage('schedule')">الجدول الأسبوعي 📅</a></li>
+
+                <li class="nav-dropdown">
+    <div class="dropdown-toggle" onclick="toggleSidebarDropdown(this)">
+        <span>👥 الطلاب والمدرسون</span>
+        <span class="dropdown-arrow">▼</span>
+    </div>
+    <ul class="dropdown-menu">
+        <li id="nav-teachers"><a href="#" onclick="switchPage('teachers')">إدارة المدرسين 👨‍🏫</a></li>
+        <li id="nav-students"><a href="#" onclick="switchPage('students')">إدارة الطلاب 🎓</a></li>
+        <li id="nav-groups"><a href="#" onclick="switchPage('groups')">إدارة المجموعات 📚</a></li>
+        <li id="nav-attendance"><a href="#" onclick="switchPage('attendance')">سجل الحضور 📋</a></li>
+        <li id="nav-reports"><a href="#" onclick="switchPage('reports')">التقارير الشاملة 📈</a></li>
+    </ul>
+</li>
+
+                <li class="nav-dropdown">
+                    <div class="dropdown-toggle" onclick="toggleSidebarDropdown(this)">
+                        <span>📝 التقييم والمتابعة</span>
+                        <span class="dropdown-arrow">▼</span>
+                    </div>
+                    <ul class="dropdown-menu">
+                        <li id="nav-exams"><a href="#" onclick="switchPage('exams')">الامتحانات 📝</a></li>
+                        <li id="nav-homework"><a href="#" onclick="switchPage('homework')">الواجبات 📝</a></li>
+                        <li id="nav-leaderboard"><a href="#" onclick="switchPage('leaderboard')">لوحة الشرف 🏆</a></li>
+                        <li id="nav-atrisk"><a href="#" onclick="switchPage('atrisk')" style="color: var(--danger-color);">تحت الملاحظة 🚨</a></li>
+                    </ul>
+                </li>
+                
+                <li id="nav-platform"><a href="#" onclick="switchPage('platform')">إدارة المنصة💻</a></li>
+
+                <li class="nav-dropdown admin-only">
+                    <div class="dropdown-toggle" onclick="toggleSidebarDropdown(this)">
+                        <span>📈 الإدارة والماليات</span>
+                        <span class="dropdown-arrow">▼</span>
+                    </div>
+                    <ul class="dropdown-menu">
+                        <li id="nav-books"><a href="#" onclick="switchPage('books')">إدارة الكتب 📘</a></li>
+                        <li id="nav-finance" class="admin-only"><a href="#" onclick="switchPage('finance')">الخزنة والماليات 💰</a></li>
+                        <li id="nav-affiliate" style="margin-top: 10px; background: rgba(16, 185, 129, 0.1); border-radius: 8px; border: 1px dashed #10b981;">
+                            <a href="#" onclick="switchPage('affiliate')" style="color: #10b981; font-weight: 900;">نظام الإحالات 💸</a>
+                        </li>
+                        <li id="nav-broadcast"><a href="#" onclick="switchPage('broadcast')">الإرسال الجماعي 📢</a></li>
+                    </ul>
+                </li>
+
+                <li id="nav-logs" class="admin-only"><a href="#" onclick="switchPage('logs')">سجل الحركات 🕵️‍♂️</a></li>
+
+                <li class="nav-dropdown admin-only">
+                    <div class="dropdown-toggle" onclick="toggleSidebarDropdown(this)">
+                        <span>⚙️ إعدادات النظام</span>
+                        <span class="dropdown-arrow">▼</span>
+                    </div>
+                    <ul class="dropdown-menu">
+                        <li id="nav-backup" class="admin-only"><a href="#" onclick="switchPage('backup')">لوحة الإدارة ⚙️</a></li>
+                        <li><a href="#" onclick="openModal('settingsModal')" style="color: #8b5cf6;">إعدادات السيرفر ⚙️</a></li>
+                    </ul>
+                </li>
+
+                <li style="margin-top: 15px;">
+                    <a href="#" onclick="logout()" style="color: var(--danger-color); border: 1px solid var(--danger-color); text-align: center; display: block; border-radius: 8px; padding: 10px; font-weight: bold;">
+                        تسجيل الخروج 🚪
+                    </a>
+                </li>
+            </ul>
+        </aside>
+
+        <main class="main-content">
+ <header class="top-header no-print">
+                <div>
+                    <h1 id="page-title">أهلاً بك يا شيفو 👋</h1>
+                    <p id="page-desc">إليك نظرة عامة على نشاط اليوم</p>
+                </div>
+                <!-- ضفنا align-items: center عشان الزراير كلها تبقى على خط واحد -->
+                <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                    
+                    <!-- زرار الإحالة الجديد (صغير وشيك) -->
+                    <button class="theme-btn" style="background: linear-gradient(135deg, #f59e0b, #ef4444); color: white; border: none; font-weight: bold; transition: transform 0.3s; box-shadow: 0 4px 10px rgba(239, 68, 68, 0.3);" onclick="switchPage('affiliate')" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+                        🎁 اربح 20,000 ج/شهرياً
+                    </button>
+
+                   
+                    <button id="theme-btn" class="theme-btn" onclick="toggleTheme()">☀️ الوضع الفاتح</button>
+                </div>
+            </header>
+
+            <div id="dashboard-view" class="view-section">
+                <div class="stats-grid">
+                    <div class="stat-card"><h3>إجمالي الطلاب</h3><p class="stat-number" id="total-students">0</p></div>
+                    <div class="stat-card"><h3>عدد المجموعات</h3><p class="stat-number" id="total-groups">0</p></div>
+                </div>
+
+                <div class="stat-card no-print" style="margin-top: 20px; margin-bottom: 30px; border-right: 5px solid #10b981; background: rgba(16, 185, 129, 0.05);">
+                    <h3 style="margin-bottom: 10px; color: #10b981;">👨‍👩‍👦 بوابة أولياء الأمور (الرابط الخاص بك)</h3>
+                   
+
+                    <p style="font-size: 14px; color: var(--text-muted); margin-bottom: 15px;">انسخ هذا الرابط وشاركه مع أولياء الأمور والطلاب على جروبات الواتساب لمتابعة غيابهم ودرجاتهم مباشرة.</p>
+                    <div style="display: flex; gap: 10px;">
+                        <input type="text" id="parentPortalLink" class="custom-input" readonly style="direction: ltr; text-align: left; font-weight: bold; color: var(--primary-color); background: var(--card-bg); flex: 1;">
+                        <button class="save-btn" style="width: 150px; margin: 0; background-color: #10b981;" onclick="copyParentLink()">📋 نسخ الرابط</button>
+                    </div>
+                </div>
+                 <!-- كارت خدمة طباعة الكروت -->
+                <div class="stat-card no-print" style="margin-top: 20px; margin-bottom: 30px; border-right: 5px solid #8b5cf6; background: rgba(139, 92, 246, 0.05); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
+                    <div>
+                        <h3 style="margin-bottom: 10px; color: #8b5cf6;">💳 خدمة طباعة كروت الـ ID للطلاب</h3>
+                        <p style="font-size: 14px; color: var(--text-muted);">اطلب كروت بلاستيكية (PVC) مطبوع عليها الـ QR Code واسمك تصلك لحد باب السنتر.</p>
+                    </div>
+                    <button class="save-btn" style="margin: 0; background-color: #8b5cf6; width: auto; padding: 12px 25px; font-size: 15px;" onclick="openModal('requestIdCardsModal')">طلب كروت جديدة 🛒</button>
+                </div>
+                
+                <div class="charts-container" style="display: flex; gap: 20px; margin-top: 30px; flex-wrap: wrap;">
+                    <div class="stat-card" style="flex: 2; min-width: 400px;"><h3 style="margin-bottom: 20px;">متوسط الحضور اليومي</h3><canvas id="attendanceChart" style="max-height: 250px;"></canvas></div>
+                    <div class="stat-card" style="flex: 1; min-width: 300px;"><h3 style="margin-bottom: 20px;">توزيع الطلاب</h3><canvas id="groupsChart" style="max-height: 250px;"></canvas></div>
+                </div>
+                <div class="charts-container admin-only" style="display: flex; gap: 20px; margin-top: 20px; flex-wrap: wrap;">
+                    <div class="stat-card" style="flex: 1; min-width: 400px; border-top: 4px solid var(--success-color);"><h3 style="margin-bottom: 20px;">التحليلات المالية السنوية 💰</h3><canvas id="financeChart" style="max-height: 300px;"></canvas></div>
+                </div>
+            </div>
+
+            <div id="schedule-view" class="view-section" style="display: none;">
+                <section class="students-section">
+                    <div class="section-header">
+                        <h2>الجدول الأسبوعي</h2>
+                        <button class="add-btn admin-only" onclick="openModal('addScheduleModal')">+ إضافة موعد</button>
+                    </div>
+                    <div id="schedule-grid"></div> 
+                </section>
+            </div>
+
+            <div id="groups-view" class="view-section" style="display: none;">
+                <section id="groups-overview" class="students-section">
+                    <div class="section-header"><h2>مجموعات الدروس</h2><button class="add-btn" onclick="openModal('addGroupModal')">+ إضافة مجموعة جديدة</button></div>
+                    <div class="stats-grid" id="groups-list"></div>
+                </section>
+                <section id="group-details-view" class="students-section" style="display: none;">
+                    <div class="section-header">
+                        <div><button class="theme-btn" onclick="backToGroups()" style="margin-bottom: 15px;">🔙 عودة</button><h2 id="current-group-title" style="color: var(--primary-color);">إدارة مجموعة: </h2></div>
+                        <div class="header-actions"><button class="add-btn exam-btn" onclick="quickExamForGroup()">⚡ امتحان مفاجئ</button><button class="add-btn" onclick="openAddStudentToGroupModal()">+ إضافة طالب هنا</button></div>
+                    </div>
+                    <div class="table-container">
+                        <table class="students-table"><thead><tr><th>الكود</th><th>اسم الطالب</th><th>رقم ولي الأمر</th><th>إجراء</th></tr></thead><tbody id="group-students-list"></tbody></table>
+                    </div>
+                </section>
+            </div>
+            
+            <div id="students-view" class="view-section" style="display: none;">
+                <section id="students-overview" class="students-section">
+                    <div class="section-header">
+                        <h2>سجل الطلاب الشامل</h2>
+                        <div class="header-actions">
+                            <!-- في صفحة الطلاب - أضف قبل حقل البحث -->
+<select id="studentTeacherFilter" class="custom-input" onchange="filterStudentsByTeacher()" style="width: 200px;">
+    <option value="">كل المدرسين</option>
+</select>   
+                            <input type="text" id="searchInput" placeholder="بحث بالاسم أو الكود..." class="custom-input" onkeyup="searchStudent()" style="width: 250px;">
+                            <button class="theme-btn" onclick="downloadExcelTemplate()" style="border-color: #10b981; color: #10b981;">📄 تحميل نموذج الإكسيل</button>
+                            <div style="position: relative; display: inline-block;">
+                                <input type="file" id="importExcelInput" accept=".xlsx, .xls" style="position: absolute; width: 100%; height: 100%; opacity: 0; cursor: pointer;" onchange="importStudentsFromExcel(event)">
+                                <button class="add-btn" style="background-color: #10b981;">📥 استيراد</button>
+                            </div>
+                            <button class="add-btn" onclick="openModal('addStudentModal')">+ تسجيل طالب</button>
+                        </div>
+                    </div>
+                    <div class="table-container">
+                        <table class="students-table">
+    <thead>
+        <tr>
+            <th>الكود</th>
+            <th>اسم الطالب</th>
+            <th>الصف</th>
+            <th>المجموعة</th>
+            <th>المدرس 👨‍🏫</th>  <!-- جديد -->
+            <th>إجراءات</th>
+        </tr>
+    </thead>
+    <tbody id="students-list"></tbody>
+</table>
+                    </div>
+                </section>
+
+                <section id="student-profile-view" class="students-section print-area" style="display: none;">
+                    <div class="no-print" style="display: flex; justify-content: space-between; margin-bottom: 20px;">
+                        <button class="theme-btn" onclick="backToStudents()">🔙 عودة</button>
+                        <div style="display: flex; gap: 10px;"><button class="add-btn admin-only" onclick="openEditStudentModal()">✏️ تعديل الطالب</button><button class="theme-btn" onclick="window.print()" style="border-color: var(--primary-color); color: var(--primary-color);">📄 طباعة تقرير</button></div>
+                    </div>
+                    <div class="profile-header">
+                        <div class="profile-avatar">🎓</div>
+                        <div class="profile-info-main">
+                            <h2 id="profile-name">اسم الطالب</h2>
+                            <p id="profile-code-group" style="color: var(--primary-color); font-weight: bold;">الكود | المجموعة</p>
+                        </div>
+                        
+                        <!-- 🔥 التعديل هنا: بوكس الباركود -->
+                        <div style="background: white; padding: 5px 15px; border-radius: 8px; border: 1px solid var(--border-color); margin: 0 15px;">
+                            <svg id="studentProfileBarcode" style="height: 45px; width: auto;"></svg>
+                        </div>
+
+                        <div class="no-print" style="margin-right: auto; display: flex; gap: 10px; align-items: center;">
+                            <button class="icon-btn" id="wa-student-btn" style="background-color: #25D366; color: white; border:none;">💬 واتس الطالب</button>
+                            <button class="icon-btn" id="wa-parent-btn" style="background-color: #128C7E; color: white; border:none;">💬 واتس ولي الأمر</button>
+                            <button class="icon-btn danger admin-only" onclick="deleteStudentFromProfile()">🗑️ حذف</button>
+                        </div>
+                    </div>
+                    <div class="stat-card no-print" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; border-color: #f59e0b;">
+                        <div><h3 style="margin-bottom: 5px; color: #f59e0b;">🎭 التقييم السلوكي</h3><p style="font-size: 14px; color: var(--text-muted);">تساعد في تصدر الطالب للوحة الشرف</p></div>
+                        <div style="display: flex; gap: 15px; align-items: center;"><button class="icon-btn danger" onclick="changeBehaviorPoints(-5)">-5 🤫</button><span id="profile-behavior-points" style="font-size: 24px; font-weight: bold;">0</span><button class="icon-btn" style="background-color: var(--success-color); color: white;" onclick="changeBehaviorPoints(5)">+5 ⭐</button></div>
+                    </div>
+                    <div class="stats-grid" style="margin-bottom: 30px;">
+                        <div class="stat-card" style="border-top: 4px solid var(--success-color);"><h3>نسبة الحضور</h3><p class="stat-number" id="profile-attendance" style="color: var(--success-color);">0%</p></div>
+                        <div class="stat-card" style="border-top: 4px solid var(--exam-color);"><h3>متوسط الامتحانات</h3><p class="stat-number" id="profile-exams" style="color: var(--exam-color);">0%</p></div>
+                        <div class="stat-card" style="border-top: 4px solid var(--hw-color);"><h3>متوسط الواجبات</h3><p class="stat-number" id="profile-hw" style="color: var(--hw-color);">0%</p></div>
+                    </div>
+                    <div class="profile-details-grid" style="margin-bottom: 30px;">
+                        <div class="detail-box"><strong>📱 الهاتف:</strong> <span id="profile-phone"></span></div><div class="detail-box"><strong>👨‍👩‍👦 ولي الأمر:</strong> <span id="profile-parent"></span></div><div class="detail-box"><strong>🏫 الصف:</strong> <span id="profile-level"></span></div><div class="detail-box"><strong>👤 الجنس:</strong> <span id="profile-gender"></span></div>
+                    </div>
+                    <div style="margin-top: 30px;">
+                        <h3 style="margin-bottom: 15px; color: var(--primary-color);">السجل التفصيلي</h3>
+                        <div class="profile-history-grid">
+                            <div class="table-container"><table class="students-table"><thead><tr><th colspan="2" style="text-align: center; background: rgba(16, 185, 129, 0.1);">الحصص</th></tr><tr><th>التاريخ</th><th>الحالة</th></tr></thead><tbody id="profile-attendance-list"></tbody></table></div>
+                            <div class="table-container"><table class="students-table"><thead><tr><th colspan="3" style="text-align: center; background: rgba(139, 92, 246, 0.1);">الامتحانات</th></tr><tr><th>الامتحان</th><th>التاريخ</th><th>الدرجة</th></tr></thead><tbody id="profile-exams-list"></tbody></table></div>
+                            <div class="table-container"><table class="students-table"><thead><tr><th colspan="3" style="text-align: center; background: rgba(245, 158, 11, 0.1);">الواجبات</th></tr><tr><th>الواجب</th><th>التاريخ</th><th>الدرجة</th></tr></thead><tbody id="profile-hw-list"></tbody></table></div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+            <div id="teachers-view" class="view-section" style="display: none;">
+    <section class="students-section">
+        <div class="section-header">
+            <h2>إدارة المدرسين 👨‍🏫</h2>
+            <div class="header-actions">
+                <input type="text" id="searchTeachersInput" placeholder="بحث بالمدرس أو المادة..." class="custom-input" onkeyup="searchTeachers()" style="width: 250px;">
+                <button class="add-btn" onclick="openModal('addTeacherModal')" style="background-color: #8b5cf6;">+ إضافة مدرس</button>
+            </div>
+        </div>
+        
+        <!-- إحصائيات سريعة للمدرسين -->
+        <div class="stats-grid" style="margin-bottom: 20px;">
+            <div class="stat-card" style="border-top: 4px solid #8b5cf6;">
+                <h3>إجمالي المدرسين</h3>
+                <p class="stat-number" id="total-teachers" style="color: #8b5cf6;">0</p>
+            </div>
+            <div class="stat-card" style="border-top: 4px solid #10b981;">
+                <h3>إجمالي المجموعات</h3>
+                <p class="stat-number" id="teachers-groups-count" style="color: #10b981;">0</p>
+            </div>
+            <div class="stat-card" style="border-top: 4px solid #f59e0b;">
+                <h3>إجمالي الطلاب</h3>
+                <p class="stat-number" id="teachers-students-count" style="color: #f59e0b;">0</p>
+            </div>
+        </div>
+
+        <div class="table-container">
+            <table class="students-table">
+                <thead>
+                    <tr>
+                        <th>اسم المدرس</th>
+                        <th>المادة</th>
+                        <th>الهاتف</th>
+                        <th>عدد المجموعات</th>
+                        <th>عدد الطلاب</th>
+                        <th>نسبة السنتر</th>
+                        <th>إجراءات</th>
+                    </tr>
+                </thead>
+                <tbody id="teachers-list"></tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+            <div id="attendance-view" class="view-section" style="display: none;">
+                <section id="sessions-overview" class="students-section"><div class="section-header"><h2>إدارة الحصص</h2><button class="add-btn" onclick="openModal('addSessionModal')">+ فتح حصة</button></div><div class="stats-grid" id="sessions-grid"></div></section>
+                <section id="session-details-view" class="students-section" style="display: none;">
+                    <div class="section-header"><div><button class="theme-btn" onclick="backToSessions()">🔙 عودة</button><h2 id="current-session-title"></h2></div><div id="session-status-badge"></div></div>
+                    <div class="barcode-scanner-box"><h4 style="color: var(--success-color); margin-bottom: 10px;">📠 رصد سريع (بالكود أو الاسم)</h4><div style="display: flex; gap: 10px;"><input type="text" id="attendanceBarcode" class="custom-input" style="flex: 1; font-weight: bold;" placeholder="كود الطالب أو اسمه..."><button class="icon-btn" onclick="startCameraScanner('attendanceBarcode')" style="margin: 0; background-color: var(--primary-color); color: white; border: none;">📷 كاميرا</button><button class="icon-btn voice-btn" id="voiceBtn_attendance" onclick="toggleVoiceRecognition('attendance', 'attendanceBarcode')">🎙️ رصد بالصوت</button></div></div>
+                    <div class="table-container"><table class="students-table"><thead><tr><th>الكود</th><th>الطالب</th><th>الهاتف</th><th>السابق</th><th>الحالة</th><th>تسجيل يدوي</th></tr></thead><tbody id="attendance-list"></tbody></table></div>
+                </section>
+            </div>
+
+            <div id="homework-view" class="view-section" style="display: none;">
+                <section id="hw-overview" class="students-section"><div class="section-header"><h2>الواجبات</h2><button class="add-btn hw-btn" onclick="openModal('addHwModal')">+ تكليف بواجب</button></div><div class="stats-grid" id="hw-grid"></div></section>
+                <section id="hw-details-view" class="students-section" style="display: none;">
+                    <div class="section-header"><div><button class="theme-btn" onclick="backToHw()">🔙 عودة</button><h2 id="current-hw-title"></h2></div></div>
+                    <div class="barcode-scanner-box"><h4 style="color: var(--hw-color); margin-bottom: 10px;">📠 تقييم سريع (بالكود أو الاسم)</h4><div style="display:flex;gap:10px;"><input type="text" id="hwBarcodeCode" class="custom-input" style="flex:2" placeholder="كود الطالب أو اسمه..."><button class="icon-btn" onclick="startCameraScanner('hwBarcodeCode')" style="margin: 0; background-color: var(--hw-color); color: black; border: none;">📷 كاميرا</button><button class="icon-btn voice-btn" id="voiceBtn_hw" onclick="toggleVoiceRecognition('hw', 'hwBarcodeCode')">🎙️ رصد بالصوت</button><input type="number" id="hwBarcodeGrade" class="custom-input" style="flex:1" placeholder="الدرجة"><button class="save-btn hw-btn" style="width:100px;margin:0;" onclick="submitHwBarcodeGrade()">رصد</button></div></div>
+                    <div class="table-container"><table class="students-table"><thead><tr><th>الكود</th><th>الطالب</th><th>الهاتف</th><th>السابق</th><th>الدرجة</th><th>يدوي</th></tr></thead><tbody id="hw-grades-list"></tbody></table></div>
+                </section>
+            </div>
+
+            <div id="exams-view" class="view-section" style="display: none;">
+    
+    <section id="exams-overview" class="students-section">
+        <div class="section-header">
+            <h2>الامتحانات</h2>
+            <div style="display: flex; gap: 10px;">
+                <button class="add-btn exam-btn" onclick="openModal('addExamModal')">+ امتحان ورقي 📝</button>
+            </div>
+        </div>
+        <div class="stats-grid" id="exams-grid"></div>
+    </section>
+
+    <section id="exam-details-view" class="students-section" style="display: none;">
+        <div class="section-header"><div><button class="theme-btn" onclick="backToExams()">🔙 عودة</button><h2 id="current-exam-title"></h2></div></div>
+        <div class="barcode-scanner-box"><h4 style="color: var(--exam-color); margin-bottom: 10px;">📠 رصد سريع (بالكود أو الاسم)</h4><div style="display:flex;gap:10px;"><input type="text" id="examBarcodeCode" class="custom-input" style="flex:2" placeholder="كود الطالب أو اسمه..."><button class="icon-btn" onclick="startCameraScanner('examBarcodeCode')" style="margin: 0; background-color: var(--exam-color); color: white; border: none;">📷 كاميرا</button><button class="icon-btn voice-btn" id="voiceBtn_exam" onclick="toggleVoiceRecognition('exam', 'examBarcodeCode')">🎙️ رصد بالصوت</button><input type="number" id="examBarcodeGrade" class="custom-input" style="flex:1" placeholder="الدرجة"><button class="save-btn exam-btn" style="width:100px;margin:0;" onclick="submitExamBarcodeGrade()">رصد</button></div></div>
+        <div class="table-container"><table class="students-table"><thead><tr><th>الكود</th><th>الطالب</th><th>الهاتف</th><th>السابق</th><th>الدرجة</th><th>يدوي</th></tr></thead><tbody id="grades-list"></tbody></table></div>
+    </section> <section id="online-exam-details-view" class="students-section" style="display: none;">
+        <div class="section-header">
+            <div>
+                <button class="theme-btn" onclick="backToExams()">🔙 عودة</button>
+                <h2 id="current-online-exam-title" style="color: #3b82f6; margin-top: 10px;"></h2>
+            </div>
+            <div class="header-actions">
+                <span class="status-badge" id="online-exam-stats" style="background: rgba(59, 130, 246, 0.1); color: #3b82f6; font-size: 15px;"></span>
+            </div>
+        </div>
+        <div class="table-container">
+            <table class="students-table">
+                <thead><tr><th>كود الطالب</th><th>الاسم</th><th>المجموعة</th><th>الدرجة</th><th>الحالة</th><th>إجراء</th></tr></thead>
+                <tbody id="online-exam-submissions-list"></tbody>
+            </table>
+        </div>
+    </section>
+
+</div>
+
+            <div id="atrisk-view" class="view-section" style="display: none;">
+                <section class="students-section"><div class="section-header"><h2>الطلاب تحت الملاحظة (خطر) 🚨</h2><button class="theme-btn" onclick="renderAtRiskStudents()">🔄 تحديث التحليل</button></div><p style="color: var(--text-muted); margin-bottom: 20px;">الطلاب الذين غابوا في آخر حصتين، أو رسبوا في آخر امتحانين.</p><div class="table-container"><table class="students-table"><thead><tr><th>الكود</th><th>اسم الطالب</th><th>المجموعة</th><th>المشكلة</th><th>إجراء</th></tr></thead><tbody id="atrisk-list"></tbody></table></div></section>
+            </div>
+
+           <div id="finance-view" class="view-section admin-only" style="display: none;">
+    <section class="students-section">
+        <div class="section-header" style="display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid var(--border-color); padding-bottom: 15px; margin-bottom: 25px;">
+            <div>
+                <h2 style="color: var(--primary-color); margin-bottom: 5px;">الماليات وإدارة الخزنة 💰</h2>
+                <p style="color: var(--text-muted); font-size: 14px;">إدارة إيرادات ومصروفات الحصة (دعم الدفع بالحصة والشهر)</p>
+            </div>
+            <div class="octo-mascot octo-finance" style="width: 70px; height: 70px;"></div>
+        </div>
+
+        <!-- 1. فلاتر اختيار الحصة -->
+        <div style="display: flex; gap: 15px; margin-bottom: 20px; flex-wrap: wrap;">
+            <select id="financeLevelSelect" class="custom-input" style="flex: 1; min-width: 150px; font-weight: bold;" onchange="filterGroupsByLevel('financeLevelSelect', 'financeGroupSelect'); document.getElementById('financeSessionSelect').innerHTML='<option value=\'\'>اختر الحصة...</option>'; renderFinanceTable();">
+                <option value="">1. اختر المرحلة...</option>
+                <option value="الأول الثانوي">الأول الثانوي</option>
+                <option value="الثاني الثانوي">الثاني الثانوي</option>
+                <option value="الثالث الثانوي">الثالث الثانوي</option>
+            </select>
+            <select id="financeGroupSelect" class="custom-input" style="flex: 1; min-width: 150px; font-weight: bold;" onchange="filterSessionsForFinance(); renderFinanceTable();">
+                <option value="">2. اختر المجموعة...</option>
+            </select>
+            <select id="financeSessionSelect" class="custom-input" style="flex: 2; min-width: 200px; font-weight: bold; border-color: var(--success-color);" onchange="renderFinanceTable()">
+                <option value="">3. اختر الحصة المراد جردها...</option>
+            </select>
+        </div>
+
+        <!-- 2. إعدادات التسعير للحصة الحالية -->
+   <div style="background: var(--hover-bg); padding: 20px; border-radius: 12px; border: 1px dashed var(--primary-color); margin-bottom: 25px; display: flex; gap: 15px; flex-wrap: wrap; align-items: center;">
+    <h4 style="width: 100%; margin-bottom: 10px; color: var(--primary-color);">⚙️ إعدادات التسعير (للحصة المحددة)</h4>
+    
+    <div class="input-group" style="flex: 1; min-width: 150px; margin: 0;">
+        <label>سعر الحصة (ج.م)</label>
+        <input type="number" id="financeStudentFee" class="custom-input" value="50" oninput="renderFinanceTable()">
+    </div>
+    
+    <div class="input-group" style="flex: 1; min-width: 150px; margin: 0;">
+        <label>سعر الشهر (ج.م)</label>
+        <input type="number" id="financeMonthlyFee" class="custom-input" value="200" oninput="renderFinanceTable()">
+    </div>
+    
+    <div class="input-group" style="flex: 1; min-width: 150px; margin: 0;">
+        <label>عدد الحصص في الشهر</label>
+        <input type="number" id="financeSessionsPerMonth" value="4" min="1" class="custom-input" onchange="renderFinanceTable()">
+    </div>
+    
+    <div class="input-group" style="flex: 1; min-width: 150px; margin: 0;">
+        <label>نسبة السنتر (ج.م)</label>
+        <input type="number" id="financeCenterFee" class="custom-input" value="10" oninput="renderFinanceTable()">
+    </div>
+</div>
+
+        <!-- 3. كروت الإحصائيات (مفصلة ودقيقة) -->
+        <div class="stats-grid" style="margin-bottom: 30px;">
+            <div class="stat-card" style="border-top: 4px solid var(--success-color);">
+                <h3>إجمالي التحصيل 📥</h3>
+                <p class="stat-number" id="total-income" style="color: var(--success-color);">0 ج.م</p>
+                <p style="font-size: 12px; color: var(--text-muted); margin-top: 5px;" id="income-details">حصة: 0 | شهر: 0</p>
+            </div>
+            <div class="stat-card" style="border-top: 4px solid #f59e0b;">
+                <h3>خصم السنتر 🏢</h3>
+                <p class="stat-number" id="total-center-cut" style="color: #f59e0b;">0 ج.م</p>
+                <p style="font-size: 12px; color: var(--text-muted); margin-top: 5px;" id="attendance-details">يُحسب على إجمالي الحضور</p>
+            </div>
+            <div class="stat-card" style="border-top: 4px solid var(--danger-color);">
+                <h3>مصروفات إضافية 📤</h3>
+                <p class="stat-number" id="total-expenses" style="color: var(--danger-color);">0 ج.م</p>
+            </div>
+            <div class="stat-card" style="border-top: 4px solid var(--primary-color); background: rgba(59, 130, 246, 0.05);">
+                <h3>صافي ربح الحصة 💎</h3>
+                <p class="stat-number" id="net-profit" style="color: var(--primary-color);">0 ج.م</p>
+            </div>
+        </div>
+        <!-- ضف ده فوق الجدول مباشرة -->
+<div id="subscription-summary" style="
+    display: flex; 
+    align-items: center; 
+    gap: 10px; 
+    padding: 10px 15px; 
+    background: var(--card-bg); 
+    border-radius: 10px; 
+    margin-bottom: 10px;
+    font-size: 14px;
+    font-weight: bold;
+">
+    <!-- البيانات تتحط هنا تلقائياً -->
+</div>
+<div id="subscription-summary" style="display: flex; align-items: center; gap: 10px; padding: 10px 15px; background: var(--card-bg); border-radius: 10px; margin-bottom: 10px; font-size: 14px; font-weight: bold;"></div>
+        <!-- 4. الجداول (المصروفات والتحصيل) -->
+        <div style="display: flex; gap: 20px; flex-wrap: wrap-reverse;">
+            <!-- جدول التحصيل -->
+            <div class="table-container" style="flex: 2; min-width: 400px; max-height: 600px; overflow-y: auto;">
+                <h3 style="padding: 15px; border-bottom: 1px solid var(--border-color); background: var(--bg-color); position: sticky; top: 0; z-index: 1;">تحصيل الطلاب</h3>
+                <table class="students-table">
+                    <thead>
+                        <tr>
+                            <th>الكود</th>
+                            <th>الطالب</th>
+                            <th>الحضور</th>
+                            <th>نظام الدفع</th>
+                            <th>حالة الدفع</th>
+                        </tr>
+                    </thead>
+                    <tbody id="finance-list">
+                        <tr><td colspan="5" style="text-align:center; padding: 30px;">اختر الحصة لعرض الحسابات</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- المصروفات الإضافية -->
+            <div class="table-container" style="flex: 1; min-width: 300px; display: flex; flex-direction: column;">
+                <h3 style="padding: 15px; border-bottom: 1px solid var(--border-color); background: var(--bg-color);">مصروفات إضافية (مذكرات، ضيافة..)</h3>
+                <div style="padding: 15px; border-bottom: 1px solid var(--border-color);">
+                    <div style="display: flex; gap: 10px; flex-direction: column;">
+                        <input type="text" id="expDesc" placeholder="بند المصروف..." class="custom-input">
+                        <div style="display: flex; gap: 10px;">
+                            <input type="number" id="expAmount" placeholder="المبلغ (ج.م)" class="custom-input">
+                            <button onclick="addSessionExpense()" class="save-btn" style="margin: 0; background-color: var(--danger-color); width: 80px;">إضافة</button>
+                        </div>
+                    </div>
+                </div>
+                <table class="students-table">
+                    <thead><tr><th>البند</th><th>المبلغ</th><th>حذف</th></tr></thead>
+                    <tbody id="expenses-list"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</div>
+
+            <div id="leaderboard-view" class="view-section" style="display: none;">
+                <section class="students-section"><div class="section-header"><div style="display: flex; align-items: center; gap: 15px;">
+    <div class="octo-mascot octo-success" style="width: 70px; height: 70px;"></div>
+    <h2 style="margin: 0;">لوحة الشرف 🏆</h2>
+</div><div style="display: flex; gap: 10px;"><select id="leaderboardLevel" class="custom-input" style="width: 150px;" onchange="filterGroupsByLevel('leaderboardLevel', 'leaderboardGroup')"><option value="">الصف...</option><option value="الأول الثانوي">الأول الثانوي</option><option value="الثاني الثانوي">الثاني الثانوي</option><option value="الثالث الثانوي">الثالث الثانوي</option></select><select id="leaderboardGroup" class="custom-input" style="width: 200px;" onchange="generateLeaderboard()"><option value="">المجموعة...</option></select></div></div><div id="leaderboard-results" class="stats-grid" style="grid-template-columns: 1fr;"></div></section>
+            </div>
+
+            <div id="broadcast-view" class="view-section" style="display:none;">
+                <div class="stat-card" style="border-right: 5px solid var(--primary-color);">
+                    <h3>📢 مركز الإرسال الجماعي (Broadcast)</h3>
+                    <p>أرسل تنبيهات أو إعلانات لجميع أولياء الأمور بضغطة واحدة.</p>
+                    <div style="margin-top: 20px;">
+                        <label>إرسال إلى:</label>
+                        <select id="broadcastTarget" class="custom-input" onchange="updateBroadcastCount()">
+                            <option value="all">كل الطلاب</option>
+                        </select>
+                    </div>
+                    <div style="margin-top: 15px;">
+                        <label>المستهدف بالرسالة:</label>
+                        <div style="display: flex; gap: 15px; margin-top: 10px; background: var(--hover-bg); padding: 12px; border-radius: 8px; border: 1px solid var(--border-color);">
+                            <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;"><input type="radio" name="recipientType" value="parent" checked style="accent-color: var(--primary-color); width: 18px; height: 18px;"> ولي الأمر فقط</label>
+                            <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;"><input type="radio" name="recipientType" value="student" style="accent-color: var(--primary-color); width: 18px; height: 18px;"> الطالب فقط</label>
+                            <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;"><input type="radio" name="recipientType" value="both" style="accent-color: var(--primary-color); width: 18px; height: 18px;"> الاثنان معاً 👨‍👦</label>
+                        </div>
+                    </div>
+                    <div style="margin-top: 15px;">
+                        <label>نص الرسالة:</label>
+                        <textarea id="broadcastMessage" class="custom-input" rows="5" placeholder="اكتب إعلانك هنا..."></textarea>
+                    </div>
+                    <div id="broadcastStatus" style="margin-top: 15px; color: var(--text-muted); font-size: 14px;">
+                        المستهدفين: <span id="targetCount">0</span> طالب.
+                    </div>
+                    <button id="startBroadcastBtn" class="enter-btn" style="margin-top: 20px; width: 100%;" onclick="startBroadcast()">بدء الحملة الإعلانية 🚀</button>
+                    
+                    <div id="broadcastProgressContainer" style="display:none; margin-top: 20px;">
+                        <div class="progress-bar-bg"><div id="broadcastProgressBar" class="progress-bar-fill" style="width: 0%;"></div></div>
+                        <p id="broadcastProgressText" style="text-align:center; font-size: 12px; margin-top: 5px;"></p>
+                    </div>
+                </div>
+            </div>
+
+<div id="backup-view" class="view-section" style="display: none;">
+    
+    <style>
+        .admin-panel-card { background: var(--card-bg); padding: 25px; border-radius: 16px; border: 1px solid var(--border-color); box-shadow: 0 4px 10px rgba(0,0,0,0.05); margin-bottom: 25px; }
+        .admin-btn { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 15px 20px; border-radius: 10px; border: none; font-weight: bold; font-size: 16px; cursor: pointer; transition: all 0.3s ease; color: #fff !important; text-decoration: none; }
+        .admin-btn:hover { transform: translateY(-3px); filter: brightness(1.1); box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .btn-danger { background-color: #ef4444; }
+        .btn-warning { background-color: #f59e0b; }
+        .btn-primary { background-color: #3b82f6; }
+        .btn-success { background-color: #10b981; }
+        .btn-nuke { background-color: #991b1b; border: 2px solid #7f1d1d; }
+        .admin-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        @media (max-width: 768px) { .admin-grid-2 { grid-template-columns: 1fr; } }
+        .danger-zone { background: rgba(239, 68, 68, 0.05); border: 1px dashed #ef4444; padding: 20px; border-radius: 12px; margin-bottom: 20px; }
+        
+        /* تنسيق قائمة اختيار المراحل الدراسية المنسدلة */
+        .multi-select-container { position: relative; width: 100%; font-family: 'Cairo', sans-serif; }
+        .multi-select-header { background: var(--hover-bg); border: 2px dashed var(--primary-color); padding: 15px; border-radius: 8px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-weight: bold; color: var(--text-main); transition: 0.3s; }
+        .multi-select-header:hover { background: rgba(59, 130, 246, 0.1); }
+        .multi-select-dropdown { display: none; position: absolute; top: 100%; left: 0; right: 0; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 8px; margin-top: 5px; z-index: 1000; max-height: 250px; overflow-y: auto; box-shadow: 0 10px 25px rgba(0,0,0,0.5); padding: 10px; }
+        .multi-select-dropdown.show { display: flex; flex-direction: column; gap: 8px; animation: fadeIn 0.3s ease; }
+        .level-item { display: flex; align-items: center; gap: 10px; padding: 10px; background: var(--hover-bg); border-radius: 6px; cursor: pointer; transition: 0.2s; color: var(--text-main); font-weight: bold; border-bottom: 1px solid var(--border-color); }
+        .level-item:hover { background: rgba(59, 130, 246, 0.1); border-right: 3px solid var(--primary-color); }
+        .level-item input { width: 18px; height: 18px; accent-color: var(--primary-color); cursor: pointer;}
+        .selected-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
+        .tag { background: var(--primary-color); color: white; padding: 6px 12px; border-radius: 20px; font-size: 13px; font-weight: bold; display: flex; align-items: center; gap: 5px; box-shadow: 0 4px 10px rgba(59, 130, 246, 0.3); }
+    </style>
+
+    <div class="admin-panel-card" style="border-top: 5px solid #8b5cf6;">
+        <h2 style="color: #8b5cf6; margin-bottom: 20px; display: flex; align-items: center; gap: 10px;">
+            <span style="font-size: 24px;">👤</span> بيانات الدخول والملف الشخصي
+        </h2>
+        <div style="display: flex; gap: 15px; flex-wrap: wrap; margin-bottom: 15px;">
+            <div style="flex: 1; min-width: 200px;">
+                <label style="font-size: 14px; color: var(--text-muted); display: block; margin-bottom: 5px; font-weight: bold;">اسم المدرس</label>
+                <input type="text" id="settingTeacherName" class="custom-input" placeholder="اسم المدرس">
+            </div>
+            <div style="flex: 1; min-width: 200px;">
+                <label style="font-size: 14px; color: var(--text-muted); display: block; margin-bottom: 5px; font-weight: bold;">اسم السنتر</label>
+                <input type="text" id="settingCenterName" class="custom-input" placeholder="اسم السنتر">
+            </div>
+        </div>
+        <div style="display: flex; gap: 15px; flex-wrap: wrap; margin-bottom: 15px;">
+            <div style="flex: 1; min-width: 200px;">
+                <label style="font-size: 14px; color: var(--text-muted); display: block; margin-bottom: 5px; font-weight: bold;">اليوزر نيم</label>
+                <input type="text" id="settingAdminUser" class="custom-input" placeholder="اليوزر نيم">
+            </div>
+            <div style="flex: 1; min-width: 200px;">
+                <label style="font-size: 14px; color: var(--text-muted); display: block; margin-bottom: 5px; font-weight: bold;">الباسورد</label>
+                <input type="text" id="settingAdminPass" class="custom-input" placeholder="الباسورد">
+            </div>
+        </div>
+        <div style="margin-bottom: 20px; max-width: 300px; margin-left: auto; margin-right: auto;">
+            <label style="font-size: 14px; color: var(--text-muted); display: block; margin-bottom: 5px; font-weight: bold; text-align: center;">رمز الإدارة السري (PIN)</label>
+            <input type="text" id="settingAdminPin" class="custom-input" placeholder="رقم سري من 4 أرقام" maxlength="4" style="letter-spacing: 5px; text-align: center; font-weight: bold; font-size: 20px;">
+        </div>
+        <button class="save-btn" style="width: 100%; font-size: 16px; background-color: #8b5cf6;" onclick="saveAccountSettings()">💾 حفظ بيانات الحساب</button>
+    </div>
+
+
+    <div class="admin-panel-card" style="border-top: 5px solid #10b981;">
+        <h2 style="color: #10b981; margin-bottom: 20px; display: flex; align-items: center; gap: 10px;">
+            <span style="font-size: 24px;">👥</span> إدارة حسابات المساعدين (السكرتارية)
+        </h2>
+        <p style="color: var(--text-muted); margin-bottom: 15px; font-size: 14px;">المساعد يدخل النظام بكود السنتر الخاص بك (<strong style="color:var(--primary-color);" id="displayMyCenterCode"></strong>) بالإضافة لليوزر والباسورد، وتكون صلاحياته مقفولة تلقائياً.</p>
+        
+        <div style="display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap;">
+            <input type="text" id="newAsstUser" class="custom-input" placeholder="اسم مستخدم المساعد (مثال: ahmed)" style="flex: 1; min-width: 150px;">
+            <input type="text" id="newAsstPass" class="custom-input" placeholder="كلمة المرور" style="flex: 1; min-width: 150px;">
+            
+            <button type="button" class="theme-btn" style="border-color: #f59e0b; color: #f59e0b; margin: 0; width: auto; padding: 0 15px; font-weight: bold;" onclick="openModal('assistantPermissionsModal')">⚙️ الصلاحيات</button>
+            
+            <button class="save-btn" style="background-color: #10b981; margin: 0; width: auto; padding: 0 20px;" onclick="createAssistant()">إضافة مساعد ➕</button>
+        </div>
+
+        <div class="table-container">
+            <table class="students-table">
+                <thead>
+                    <tr><th>اسم مستخدم المساعد</th><th>كلمة المرور</th><th>إجراء</th></tr>
+                </thead>
+                <tbody id="assistants-list-body">
+                    <tr><td colspan="3" style="text-align: center;">جاري التحميل...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="admin-panel-card" style="border-top: 5px solid var(--primary-color);">
+        <h2 style="color: var(--primary-color); margin-bottom: 20px; display: flex; align-items: center; gap: 10px;">
+            <span style="font-size: 24px;">⚙️</span> تخصيص المراحل الدراسية
+        </h2>
+        <p style="color: var(--text-muted); margin-bottom: 15px;">حدد المراحل الدراسية التي تعمل بها (ستظهر فقط في جميع القوائم المنسدلة):</p>
+        <div class="multi-select-container">
+            <div class="multi-select-header" onclick="document.getElementById('levelsDropdown').classList.toggle('show')">
+                <span>اضغط هنا لاختيار المراحل الدراسية 👇</span><span>🔽</span>
+            </div>
+            <div id="levelsDropdown" class="multi-select-dropdown"></div>
+        </div>
+        <div id="selectedLevelsTags" class="selected-tags"></div>
+    </div>
+
+    <div class="admin-panel-card" style="border-top: 5px solid #10b981;">
+        <h2 style="color: #10b981; margin-bottom: 20px; display: flex; align-items: center; gap: 10px;">
+            <span style="font-size: 24px;">💾</span> أدوات النسخ الاحتياطي اليدوي
+        </h2>
+        <div class="admin-grid-2">
+            <button class="admin-btn btn-success" onclick="exportData()">
+                <span>📥</span> تحميل نسخة احتياطية (JSON)
+            </button>
+            <button class="admin-btn" style="background-color: #475569;" onclick="document.getElementById('importFile').click()">
+                <span>📤</span> استرجاع نسخة من ملف
+            </button>
+            <input type="file" id="importFile" accept=".json" style="display: none;" onchange="importData(event)">
+        </div>
+    </div>
+
+    <div class="admin-panel-card" style="border-top: 5px solid #ef4444;">
+        <h2 style="color: #ef4444; margin-bottom: 10px; display: flex; align-items: center; gap: 10px;">
+            <span style="font-size: 24px;">⚠️</span> منطقة العمليات الحساسة
+        </h2>
+        <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 25px; padding-bottom: 15px; border-bottom: 1px solid var(--border-color);">
+            تنبيه: العمليات أدناه نهائية وتمسح البيانات تماماً من الجهاز وتُحدث السحابة فوراً. جميع الأوامر محمية برقم الإدارة السري.
+        </p>
+        
+        <div class="admin-grid-2" style="margin-bottom: 20px;">
+            <button class="admin-btn btn-danger" onclick="manageClearAction('students')">
+                <span>🗑️</span> مسح جميع الطلاب
+            </button>
+            <button class="admin-btn btn-danger" onclick="manageClearAction('groups')">
+                <span>🗑️</span> مسح جميع المجموعات
+            </button>
+        </div>
+
+        <div class="danger-zone">
+            <h3 style="margin-bottom: 15px; font-size: 16px; color: #b91c1c; display: flex; align-items: center; gap: 8px;">
+                <span>🎓</span> تفريغ ومسح مرحلة دراسية محددة
+            </h3>
+            <div style="display: flex; gap: 15px; align-items: stretch; flex-wrap: wrap;">
+                <select id="clearLevelSelect" class="custom-input" style="flex: 2; margin: 0; min-width: 200px; border-color: #fca5a5; background: #fff;">
+                    </select>
+                <button class="admin-btn btn-danger" onclick="manageClearAction('level')" style="flex: 1; margin: 0; min-width: 150px;">
+                    <span>🗑️</span> تنفيذ المسح
+                </button>
+            </div>
+        </div>
+
+        <div class="admin-grid-2" style="margin-bottom: 30px;">
+            <button class="admin-btn btn-warning" onclick="manageClearAction('behavior')">
+                <span>🌟</span> تصفير نقاط السلوك للكل
+            </button>
+            <button class="admin-btn btn-primary" onclick="if(typeof syncDataToBot === 'function') { syncDataToBot(); showToast('تمت المزامنة اليدوية الإجبارية مع السحاب! 🔄'); }">
+                <span>🔄</span> مزامنة يدوية فورية
+            </button>
+        </div>
+
+        <button class="admin-btn btn-nuke" style="width: 100%; padding: 20px; font-size: 18px;" onclick="manageClearAction('all')">
+            <span>🚨</span> مسح شامل وتصفير كافة بيانات السيستم (ضبط مصنع)
+        </button>
+    </div>
+</div>
+
+
+            <div id="platform-view" class="view-section" style="display: none;">
+    
+    <div style="display: flex; gap: 15px; margin-bottom: 25px; border-bottom: 2px solid var(--border-color); padding-bottom: 10px;">
+        <button class="save-btn" id="tab-btn-codes" onclick="switchPlatformTab('codes')" style="width: auto; padding: 10px 20px; font-size: 15px; background: var(--primary-color);">💳 أكواد الشحن</button>
+        <button class="save-btn" id="tab-btn-lectures" onclick="switchPlatformTab('lectures')" style="width: auto; padding: 10px 20px; font-size: 15px; background: var(--secondary-color);">🎬 المحاضرات</button>
+        <button class="save-btn" id="tab-btn-exams" onclick="switchPlatformTab('exams')" style="width: auto; padding: 10px 20px; font-size: 15px; background: var(--secondary-color);">📝 الامتحانات الإلكترونية</button>
+        <button class="save-btn" id="tab-btn-notifications" onclick="switchPlatformTab('notifications')" style="width: auto; padding: 10px 20px; font-size: 15px; background: var(--secondary-color); flex-shrink: 0;">📢 الإشعارات المباشرة</button>
+        <!-- 🔥 الزرار الجديد بتاع المتجر -->
+        <button class="save-btn" id="tab-btn-store" onclick="switchPlatformTab('store')" style="width: auto; padding: 10px 20px; font-size: 15px; background: var(--secondary-color); flex-shrink: 0;">🛒 متجر السنتر</button>
+        <button class="save-btn" id="tab-btn-forum" onclick="switchPlatformTab('forum')" style="width: auto; padding: 10px 20px; font-size: 15px; background: var(--secondary-color); flex-shrink: 0;">💬 منتدى الأسئلة</button>
+    </div>
+
+    <div id="platform-codes" class="platform-section">
+        <div class="card" style="margin-bottom: 20px; padding: 25px; border-top: 4px solid var(--primary-color); box-shadow: 0 4px 10px rgba(0,0,0,0.05);">
+            <h3 style="color: var(--primary-color); margin-top: 0; margin-bottom: 20px; display: flex; align-items: center; gap: 10px;">
+                <span style="font-size: 24px;">💳</span> توليد أكواد شحن جديدة
+            </h3>
+            
+            <div style="display: flex; gap: 15px; align-items: flex-end; flex-wrap: wrap; background: var(--hover-bg); padding: 20px; border-radius: 12px; border: 1px solid var(--border-color);">
+                <div class="input-group" style="flex: 1; min-width: 200px; margin: 0;">
+                    <label style="font-weight: bold; color: var(--text-main);">القيمة المالية للكود (ج.م)</label>
+                    <input type="number" id="codeAmount" class="custom-input" placeholder="مثال: 50" style="margin: 5px 0 0 0;">
+                </div>
+                <div class="input-group" style="flex: 1; min-width: 200px; margin: 0;">
+                    <label style="font-weight: bold; color: var(--text-main);">عدد الأكواد المطلوبة</label>
+                    <input type="number" id="codeCount" class="custom-input" placeholder="مثال: 10" style="margin: 5px 0 0 0;">
+                </div>
+                <button class="save-btn" style="width: auto; height: 50px; padding: 0 30px; margin: 0; font-size: 16px; background: var(--primary-color); box-shadow: 0 4px 10px rgba(59, 130, 246, 0.3);" onclick="generateChargeCodes()">توليد الأكواد 🚀</button>
+            </div>
+        </div>
+
+        <div class="card" style="padding: 25px; box-shadow: 0 4px 10px rgba(0,0,0,0.05);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;">
+                <h3 style="margin: 0; color: var(--secondary-color); display: flex; align-items: center; gap: 10px;">
+                    <span style="font-size: 24px;">📋</span> الأكواد المتاحة للطباعة
+                </h3>
+                <button class="theme-btn" style="border-color: #10b981; color: #10b981; padding: 10px 20px; font-weight: bold; border-width: 2px;" onclick="exportAllCodesToExcel()">📥 تحميل جميع الأكواد إكسيل</button>
+            </div>
+
+
+           
+            
+            <div class="table-container" style="max-height: 500px; overflow-y: auto;">
+                <table class="students-table" id="codes-table" style="width: 100%;">
+                
+                    <!-- الجافاسكريبت هيرسم الجدول هنا بشكل أنضف -->
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="platform-lectures" class="platform-section" style="display: none;">
+        <div class="card" style="margin-bottom: 20px;">
+            <h3 style="color: var(--primary-color); margin-top: 0; border-bottom: 2px solid var(--border-color); padding-bottom: 10px;">إضافة كورس جديد 🎬</h3>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 15px;">
+                
+                <div class="input-group full-width" style="grid-column: span 2;">
+                    <label>اسم الكورس</label>
+                    <input type="text" id="lecTitle" class="custom-input" placeholder="مثال: كورس المراجعة النهائية - الباب الأول">
+                </div>
+                
+                <div class="input-group">
+                    <label>الصف الدراسي المستهدف</label>
+                    <select id="lecLevel" class="custom-input" onchange="filterCourseSessions('lecLevel', 'lecSessionsContainer')">
+                        <option value="all">كل الصفوف (عام)</option>
+                    </select>
+                </div>
+
+                <div class="input-group">
+                    <label style="color: var(--success-color); font-weight: bold;">ربط الكورس بحصص (مجانًا لمن حضرها)</label>
+                    <div id="lecSessionsContainer" style="display: flex; gap: 10px; flex-wrap: wrap; background: var(--bg-color); padding: 15px; border-radius: 8px; border: 1px dashed var(--success-color); max-height: 120px; overflow-y: auto;">
+                        <span style="color: var(--text-muted); font-size: 13px; font-weight: bold;">اختر الصف الدراسي أولاً لعرض الحصص الخاصة به...</span>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label>نوع الكورس (التسعير)</label>
+                    <select id="lecType" class="custom-input" onchange="document.getElementById('priceContainer').style.display = this.value === 'paid' ? 'block' : 'none'">
+                        <option value="free">محتوى مجاني</option>
+                        <option value="paid">محتوى مدفوع</option>
+                    </select>
+                </div>
+
+                <div class="input-group" id="priceContainer" style="display: none;">
+                    <label>سعر الكورس (يُخصم من المحفظة لمن كان غائباً)</label>
+                    <input type="number" id="lecPrice" class="custom-input" placeholder="مثال: 150" min="0">
+                </div>
+
+                <div class="input-group" style="grid-column: span 2;">
+                    <label>صورة غلاف الكورس (رفع من الجهاز PNG/JPG)</label>
+                    <input type="file" id="lecImageFile" class="custom-input" accept="image/png, image/jpeg, image/jpg">
+                </div>
+
+                <div class="input-group" style="grid-column: span 2; background: var(--bg-color); padding: 15px; border-radius: 8px; border: 1px dashed var(--primary-color);">
+                    <label style="color: var(--secondary-color); font-size: 16px; margin-bottom: 10px;">فيديوهات الكورس 🎥</label>
+                    <div id="courseVideosContainer">
+                        <div class="video-row" style="display: flex; gap: 10px; margin-bottom: 10px;">
+                            <input type="text" class="custom-input vid-title" placeholder="عنوان الفيديو (مثال: الجزء الأول)" style="flex: 1;">
+                            <input type="url" class="custom-input vid-url" placeholder="رابط الفيديو (YouTube, Drive)" style="flex: 2;">
+                        </div>
+                    </div>
+                    <button class="theme-btn" style="width: auto; padding: 8px 15px; margin-top: 5px;" onclick="addCourseVideoRow()">➕ إضافة فيديو آخر للكورس</button>
+                </div>
+
+                <div class="input-group" style="grid-column: span 2;">
+                    <label>وصف الكورس (يظهر للطالب)</label>
+                    <textarea id="lecDesc" class="custom-input" rows="3" placeholder="اكتب تفاصيل الكورس..."></textarea>
+                </div>
+
+                <button class="save-btn" style="grid-column: span 2; font-size: 18px; padding: 15px;" onclick="saveLecture()">نشر الكورس للطلاب 🚀</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3 style="margin-top: 0; color: var(--secondary-color); margin-bottom: 15px;">الكورسات المنشورة</h3>
+            <div id="lectures-list" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px;"></div>
+        </div>
+    </div>
+
+    <div id="platform-exams" class="platform-section" style="display: none;">
+        
+        <div id="platform-exams-list-container">
+            <div class="card" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
+                <div>
+                    <h3 style="color: var(--primary-color); margin: 0 0 5px 0;">إدارة الامتحانات الإلكترونية 💻</h3>
+                    <p style="color: var(--text-muted); margin: 0; font-size: 14px;">قم بإنشاء وتعديل الامتحانات المباشرة للطلاب</p>
+                </div>
+                <button class="save-btn" style="width: auto; padding: 12px 25px; font-size: 15px; background: var(--success-color);" onclick="openOnlineExamBuilder()">
+                    ➕ إنشاء امتحان إلكتروني جديد
+                </button>
+            </div>
+            
+            <div id="online-exams-container" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 15px;"></div>
+        </div>
+
+        <div id="online-exam-details-section" style="display: none;">
+            <div class="section-header" style="margin-bottom: 20px;">
+                <div>
+                    <button class="theme-btn" onclick="backToPlatformExams()" style="margin-bottom: 15px; border-color: var(--primary-color); color: var(--primary-color);">🔙 عودة للامتحانات</button>
+                    <h2 id="current-online-exam-title" style="color: #3b82f6; margin-top: 10px;"></h2>
+                </div>
+                <div class="header-actions">
+                    <span class="status-badge" id="online-exam-stats" style="background: rgba(59, 130, 246, 0.1); color: #3b82f6; font-size: 15px; font-weight: bold; padding: 10px 15px;"></span>
+                </div>
+            </div>
+            <div class="table-container card">
+                <table class="students-table" style="width: 100%;">
+                    <thead>
+                        <tr>
+                            <th>كود الطالب</th>
+                            <th>الاسم</th>
+                            <th>المجموعة</th>
+                            <th>الدرجة</th>
+                            <th>الحالة</th>
+                            <th>إجراء</th>
+                        </tr>
+                    </thead>
+                    <tbody id="online-exam-submissions-list">
+                        </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 📢 تاب مركز الإشعارات (الجديد) -->
+    <!-- ========================================== -->
+    <div id="platform-notifications" class="platform-section" style="display: none;">
+        
+        <!-- بوكس إرسال الإشعار -->
+        <div class="card" style="margin-bottom: 20px; padding: 25px; border-top: 4px solid #f59e0b; box-shadow: 0 4px 10px rgba(0,0,0,0.05);">
+            <h3 style="color: #f59e0b; margin-top: 0; margin-bottom: 20px; display: flex; align-items: center; gap: 10px;">
+                <span style="font-size: 24px;">📢</span> إرسال إشعار جديد لطلاب المنصة
+            </h3>
+            
+            <div style="display: grid; gap: 15px; background: var(--hover-bg); padding: 20px; border-radius: 12px; border: 1px solid var(--border-color);">
+                <div class="input-group full-width" style="margin: 0;">
+                    <label style="font-weight: bold;">عنوان الإشعار</label>
+                    <input type="text" id="notif-title" placeholder="مثال: تنبيه هام بخصوص امتحان الباب الأول..." class="custom-input" style="font-weight: bold; font-size: 16px;">
+                </div>
+                
+                <div class="input-group full-width" style="margin: 0;">
+                    <label style="font-weight: bold;">نص الإشعار</label>
+                    <textarea id="notif-message" placeholder="اكتب تفاصيل رسالتك هنا ليقرأها الطالب على المنصة..." class="custom-input" rows="3" style="resize: vertical;"></textarea>
+                </div>
+
+                <div style="display: flex; gap: 15px; flex-wrap: wrap; align-items: flex-start;">
+                    <div class="input-group" style="flex: 1; min-width: 250px; margin: 0;">
+                        <label style="font-weight: bold; color: var(--primary-color);">إرسال مخصص إلى:</label>
+                        <select id="notif-target-type" class="custom-input" onchange="toggleNotifTargetOptions()" style="font-weight: bold; color: #f59e0b;">
+                            <option value="all">🌍 جميع طلاب المنصة</option>
+                            <option value="group">👥 تحديد بالمجموعات (اختيار متعدد)</option>
+                            <option value="level">🎓 تحديد بالصفوف الدراسية (اختيار متعدد)</option>
+                        </select>
+                    </div>
+
+                    <div class="input-group" style="flex: 2; min-width: 300px; margin: 0; display: none;" id="notif-group-container">
+                        <label style="font-weight: bold; color: var(--success-color);">اختر المجموعات المستهدفة:</label>
+                        <div id="notif-groups-checkboxes" style="background: var(--bg-color); border: 1px solid var(--border-color); padding: 12px; border-radius: 10px; display: flex; flex-wrap: wrap; gap: 10px; max-height: 150px; overflow-y: auto; margin-top: 5px;">
+                            </div>
+                    </div>
+                    
+                    <div class="input-group" style="flex: 2; min-width: 300px; margin: 0; display: none;" id="notif-level-container">
+                        <label style="font-weight: bold; color: var(--primary-color);">اختر الصفوف المستهدفة:</label>
+                        <div id="notif-levels-checkboxes" style="background: var(--bg-color); border: 1px solid var(--border-color); padding: 12px; border-radius: 10px; display: flex; flex-wrap: wrap; gap: 10px; max-height: 150px; overflow-y: auto; margin-top: 5px;">
+                            </div>
+                    </div>
+                </div>
+
+                <button class="save-btn" style="width: 100%; font-size: 18px; margin-top: 10px; background-color: #f59e0b; box-shadow: 0 4px 10px rgba(245, 158, 11, 0.3);" onclick="submitCustomNotification()">إرسال الإشعار الآن 🚀</button>
+            </div>
+        </div>
+
+        <!-- بوكس سجل الإشعارات -->
+        <div class="card" style="padding: 25px; box-shadow: 0 4px 10px rgba(0,0,0,0.05);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h3 style="margin: 0; color: var(--secondary-color); display: flex; align-items: center; gap: 10px;">
+                    <span style="font-size: 24px;">📜</span> سجل الإشعارات المُرسلة
+                </h3>
+                <button class="theme-btn" style="padding: 8px 15px; border-color: #f59e0b; color: #f59e0b;" onclick="loadSentNotifications()">🔄 تحديث السجل</button>
+            </div>
+            
+            <div id="sent-notifs-history" style="display: grid; gap: 12px; max-height: 450px; overflow-y: auto; padding-right: 5px;">
+                <!-- الإشعارات هتترسم هنا بالجافاسكريبت -->
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 💬 تاب منتدى الأسئلة (الجديد) -->
+    <!-- ========================================== -->
+    <div id="platform-forum" class="platform-section" style="display: none;">
+        <div class="card" style="padding: 25px; box-shadow: 0 4px 10px rgba(0,0,0,0.05);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h3 style="color: var(--primary-color); margin: 0;">💬 أسئلة منتدى "اسأل المستر"</h3>
+                <button class="theme-btn" style="padding: 8px 15px; border-color: var(--primary-color); color: var(--primary-color); width: auto;" onclick="loadPlatformForumQuestions()">🔄 تحديث قائمة الأسئلة</button>
+            </div>
+            
+            <div class="table-container" style="max-height: 500px; overflow-y: auto;">
+                <table class="students-table" style="width: 100%;">
+                    <thead>
+                        <tr>
+                            <th>الطالب</th>
+                            <th>السؤال</th>
+                            <th>الرد الحالي</th>
+                            <th>إجراء</th>
+                        </tr>
+                    </thead>
+                    <tbody id="forum-questions-tbody">
+                        <tr><td colspan="4" style="text-align:center;">جاري جلب الأسئلة... ⏳</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+        <!-- ========================================== -->
+    <!-- 🛒 تاب إدارة المتجر (الجديد) -->
+    <!-- ========================================== -->
+    <div id="platform-store" class="platform-section" style="display: none;">
+        
+        <!-- 💡 كارت دليل استخدام نظام النقاط والمتجر -->
+        <div class="card" style="margin-bottom: 25px; border-right: 5px solid #f59e0b; background: rgba(245, 158, 11, 0.05); padding: 20px; border-radius: 12px; position: relative;">
+            <h3 style="color: #f59e0b; margin-top: 0; margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
+                <span style="font-size: 24px;">💡</span> دليلك لنظام المكافآت ونقاط السلوك
+            </h3>
+            <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 10px; font-weight: bold;">
+                النظام يقوم بحساب نقاط الطلاب أوتوماتيكياً بناءً على التزامهم، ويمكنهم استبدالها من هنا:
+            </p>
+            <ul style="line-height: 1.8; color: var(--secondary-color); font-size: 14px; margin: 0; padding-right: 25px; font-weight: 600;">
+                <li><strong style="color: #10b981;">سجل الحضور:</strong> الطالب الحاضر يحصل على <strong style="color: #f59e0b;">(+5 نقاط)</strong>، والمتأخر <strong style="color: #f59e0b;">(+2 نقطة)</strong>.</li>
+                <li><strong style="color: #3b82f6;">الامتحانات:</strong> التقفيل أو النقصان بدرجة واحدة فقط يعطي الطالب <strong style="color: #f59e0b;">(+10 نقاط)</strong>.</li>
+                <li><strong style="color: #8b5cf6;">الواجبات:</strong> التقفيل أو النقصان بـ 3 درجات يعطي <strong style="color: #f59e0b;">(+10 نقاط)</strong>، ومن النصف فما فوق يعطي <strong style="color: #f59e0b;">(+5 نقاط)</strong>.</li>
+                <li><strong style="color: #ef4444;">التقييم اليدوي:</strong> يمكنك إضافة أو خصم نقاط لأي طالب يدوياً من خلال زر (الملف 👤) في قائمة الطلاب.</li>
+                <li><strong style="color: #0f172a;">آلية المتجر:</strong> يطلب الطالب المكافأة من منصته، وتظهر لك فوراً في (سجل الطلبات) بالأسفل لتسليمها له في السنتر!</li>
+            </ul>
+        </div>
+
+        
+        <!-- إحصائيات المتجر السريعة -->
+        <div class="stats-grid" style="margin-bottom: 20px;">
+            <div class="stat-card" style="border-top: 4px solid #3b82f6;">
+                <h3 style="color: #3b82f6;">إجمالي العناصر المعروضة</h3>
+                <p class="stat-number" id="store-total-items" style="color: #3b82f6;">0</p>
+            </div>
+            <div class="stat-card" style="border-top: 4px solid #f59e0b;">
+                <h3 style="color: #f59e0b;">🔥 أكثر عنصر تم تعديله</h3>
+                <p class="stat-number" id="store-most-edited" style="font-size: 20px; color: #f59e0b; margin-top: 10px;">جاري الحساب...</p>
+            </div>
+        </div>
+
+        <!-- بوكس إضافة عنصر جديد -->
+        <div class="card" style="margin-bottom: 25px; padding: 25px; border-top: 4px solid #10b981; box-shadow: 0 4px 10px rgba(0,0,0,0.05);">
+            <h3 style="color: #10b981; margin-top: 0; margin-bottom: 20px; display: flex; align-items: center; gap: 10px;">
+                <span style="font-size: 24px;">➕</span> إضافة عنصر جديد للمتجر
+            </h3>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; background: var(--hover-bg); padding: 20px; border-radius: 12px; border: 1px solid var(--border-color);">
+                <input type="hidden" id="storeItemId"> <!-- مخفي بنستخدمه في التعديل -->
+                
+                <div class="input-group full-width" style="grid-column: span 2; margin: 0;">
+                    <label style="font-weight: bold;">اسم العنصر (مثال: مذكرة مراجعة، تيشيرت...)</label>
+                    <input type="text" id="storeItemName" class="custom-input" placeholder="اسم العنصر...">
+                </div>
+                
+                <div class="input-group" style="margin: 0;">
+                    <label style="font-weight: bold;">سعر العنصر</label>
+                    <input type="number" id="storeItemPrice" class="custom-input" placeholder="مثال: 50" min="0">
+                </div>
+
+                <div class="input-group" style="margin: 0;">
+                    <label style="font-weight: bold;">طريقة الدفع</label>
+                    <select id="storeItemCurrency" class="custom-input">
+                        <option value="cash">جنيه (من رصيد المحفظة)</option>
+                        <option value="points">نقاط (من رصيد السلوك)</option>
+                    </select>
+                </div>
+
+                <div class="input-group full-width" style="grid-column: span 2; margin: 0;">
+                    <label style="font-weight: bold;">صورة العنصر (اختياري - سيتم ضغطها تلقائياً)</label>
+                    <input type="file" id="storeItemImage" class="custom-input" accept="image/png, image/jpeg, image/jpg">
+                    <input type="hidden" id="storeItemImageBase64">
+                </div>
+
+                <div class="input-group full-width" style="grid-column: span 2; margin: 0;">
+                    <label style="font-weight: bold;">وصف قصير للعنصر</label>
+                    <textarea id="storeItemDesc" class="custom-input" rows="2" placeholder="اكتب تفاصيل ومميزات العنصر..."></textarea>
+                </div>
+
+                <button class="save-btn" id="saveStoreItemBtn" style="grid-column: span 2; font-size: 18px; margin-top: 10px; background-color: #10b981;" onclick="saveStoreItem()">حفظ ونشر في المتجر 🛒</button>
+                <button class="theme-btn" id="cancelEditStoreBtn" style="grid-column: span 2; display: none; border-color: var(--danger-color); color: var(--danger-color);" onclick="resetStoreForm()">إلغاء التعديل ❌</button>
+            </div>
+        </div>
+
+        <!-- الكروت المعروضة -->
+        <h3 style="margin-bottom: 15px; color: var(--secondary-color);">📦 العناصر المتاحة بالمتجر</h3>
+        <div id="store-items-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 20px; margin-bottom: 40px;">
+            <!-- كروت المتجر هتترسم هنا -->
+        </div>
+
+       <!-- سجل التغييرات -->
+        <div class="card" style="padding: 25px; box-shadow: 0 4px 10px rgba(0,0,0,0.05);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h3 style="margin: 0; color: var(--secondary-color); display: flex; align-items: center; gap: 10px;">
+                    <span style="font-size: 24px;">🕵️‍♂️</span> سجل مشتريات واستبدالات الطلاب
+                </h3>
+            </div>
+            <div class="table-container" style="max-height: 300px; overflow-y: auto;">
+                <table class="students-table" style="width: 100%;">
+                    <thead>
+                        <tr>
+                            <th>التاريخ</th>
+                            <th>الطالب</th>
+                            <th>العنصر المطلوب</th>
+                            <th>طريقة الدفع</th>
+                        </tr>
+                    </thead>
+                    <tbody id="store-logs-tbody">
+                        <!-- السجل هيترسم هنا -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+
+
+</div>
+
+            <!-- صفحة إدارة الكتب -->
+            <div id="books-view" class="view-section" style="display: none;">
+                <section class="students-section">
+                    <div class="section-header">
+                        <h2>حسابات الكتب والسناتر 📘</h2>
+                        <div class="header-actions">
+                            <input type="text" id="searchBooksInput" placeholder="بحث باسم الكتاب أو السنتر..." class="custom-input" onkeyup="searchBooks()" style="width: 250px;">
+                            <button class="add-btn" onclick="openModal('addBookModal')" style="background-color: #0ea5e9;">+ تسليم كتب لسنتر</button>
+                        </div>
+                    </div>
+                    
+                    <div class="stats-grid" style="margin-bottom: 20px;">
+                        <div class="stat-card" style="border-top: 4px solid var(--primary-color);"><h3>إجمالي المبلغ</h3><p class="stat-number" id="books-total-expected">0 ج.م</p></div>
+                        <div class="stat-card" style="border-top: 4px solid var(--success-color);"><h3>إجمالي المستلم</h3><p class="stat-number" id="books-total-received">0 ج.م</p></div>
+                        <div class="stat-card" style="border-top: 4px solid var(--danger-color);"><h3>المتبقي بالسناتر</h3><p class="stat-number" id="books-total-remaining">0 ج.م</p></div>
+                    </div>
+
+                    <div class="table-container">
+                        <table class="students-table">
+                            <thead>
+                                <tr>
+                                    <th>الكتاب</th>
+                                    <th>السنتر</th>
+                                    <th>الكمية</th>
+                                    <th>السعر</th>
+                                    <th>العمولة</th>
+                                    <th>المطلوب سداده</th>
+                                    <th>تم استلام</th>
+                                    <th>المتبقي</th>
+                                    <th>إجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody id="books-list"></tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+
+
+            <!-- شاشة نظام الإحالات -->
+<div id="affiliate-view" class="view-section" style="display: none;">
+    <section class="students-section">
+        <div class="section-header">
+            <h2>نظام الإحالات والعمولات 💸</h2>
+            <p style="color: var(--text-muted);">شارك رابطك واحصل على عمولة عند إتمام الشراء أو اشتراك العميل.</p>
+        </div>
+
+        <div style="display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 30px;">
+            <!-- قسم إعدادات السحب -->
+            <div class="stat-card" style="flex: 1; min-width: 300px; border-top: 4px solid var(--primary-color);">
+                <h3 style="color: var(--primary-color); margin-bottom: 20px;">إعدادات السحب 💳</h3>
+                <div class="input-group">
+                    <label>طريقة السحب المفضلة</label>
+                    <select id="withdrawMethod" class="custom-input">
+                        <option value="vodafone">محفظة كاش</option>
+                        <option value="instapay">إنستا باي (InstaPay)</option>
+                        <option value="free_month">استبدال العمولات بأشهر مجانية (للاشتراك الشهري)</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label>رقم الحساب / الموبايل</label>
+                    <input type="text" id="withdrawNumber" class="custom-input" placeholder="01X XXXX XXXX">
+                </div>
+                <button class="save-btn" onclick="saveAffiliateSettings()">حفظ الإعدادات</button>
+            </div>
+
+            <!-- قسم كود الإحالة -->
+            <div class="stat-card" style="flex: 2; min-width: 400px; border-top: 4px solid var(--exam-color);">
+                <h3 style="color: var(--exam-color); margin-bottom: 15px;">شارك إحالتك 🔗</h3>
+                <div style="background: var(--hover-bg); padding: 15px; border-radius: 8px; margin-bottom: 15px; font-size: 14px; border: 1px dashed var(--border-color);">
+                    <ul style="list-style-position: inside; color: var(--text-muted); line-height: 1.8;">
+                        <li><strong>عميل المدى الحياة:</strong> خصم <span style="color:var(--success-color)">500ج</span> للعميل ⬅️ عمولتك <span style="color:var(--success-color)">800ج</span>.</li>
+                        <li><strong>عميل الاشتراك الشهري:</strong> خصم <span style="color:var(--success-color)">100ج</span> للعميل ⬅️ عمولتك <span style="color:var(--success-color)">150ج</span> (أو شهر مجاني).</li>
+                    </ul>
+                </div>
+                
+                <div class="input-group">
+                    <label>كود الإحالة الخاص بك (Promo Code)</label>
+                    <div style="display: flex; gap: 10px;">
+                        <!-- تم إصلاح الألوان لتعمل على الوضع الفاتح والداكن -->
+                        <input type="text" id="myAffiliateCode" class="custom-input" readonly style="letter-spacing: 3px; font-size: 20px; font-weight: bold; text-align: center; color: var(--primary-color); background: var(--hover-bg); border: 2px dashed var(--primary-color);">
+                        <button class="save-btn" style="width: auto; margin: 0; background-color: var(--exam-color);" onclick="copyAffiliateCode()">نسخ الكود</button>
+                    </div>
+                </div>
+                <button class="save-btn" style="background-color: var(--success-color); margin-top: 15px;" onclick="requestAffiliateWithdrawal()">💸 طلب سحب الأرباح الآن</button>
+            </div>
+            
+        </div>
+
+        
+        <!-- إحصائيات الإحالات -->
+        <div class="stats-grid">
+            <div class="stat-card" style="background: linear-gradient(135deg, #2563eb, #1e40af); color: white; border: none; transform: scale(1.02); box-shadow: 0 10px 20px rgba(37, 99, 235, 0.3);">
+                <h3 style="color: rgba(255,255,255,0.9); font-weight: bold;">الرصيد المتاح للسحب 💰</h3>
+                <p class="stat-number" style="color: white; font-size: 40px;" id="affAvailable">0 ج</p>
+            </div>
+
+            <div class="stat-card" style="background: linear-gradient(45deg, #f59e0b, #d97706); color: white; border: none;">
+                <h3 style="color: rgba(255,255,255,0.8);">مبالغ منتظرة دفع العميل ⏳</h3>
+                <p class="stat-number" style="color: white;" id="affPending">0 ج</p>
+            </div>
+            
+            <div class="stat-card" style="background: linear-gradient(45deg, #10b981, #059669); color: white; border: none;">
+                <h3 style="color: rgba(255,255,255,0.8);">إجمالي ما تم سحبه ✅</h3>
+                <p class="stat-number" style="color: white;" id="affReceived">0 ج</p>
+            </div>
+            
+            <div class="stat-card" style="background: linear-gradient(45deg, #8b5cf6, #6d28d9); color: white; border: none;">
+                <h3 style="color: rgba(255,255,255,0.8);">عدد عمليات الشراء 🛒</h3>
+                <p class="stat-number" style="color: white;" id="affPurchases">0</p>
+            </div>
+        </div>
+
+        <!-- جدول المعاملات -->
+        <div class="table-container" style="margin-top: 20px;">
+            <h3 style="padding: 15px; border-bottom: 1px solid var(--border-color);">المعاملات الأخيرة</h3>
+            <table class="students-table">
+                <thead>
+                    <tr><th>التاريخ</th><th>العميل (مشفر)</th><th>نوع الباقة</th><th>حالة العمولة</th><th>المبلغ المستحق</th></tr>
+                </thead>
+                <tbody id="affiliate-transactions">
+                    <tr><td colspan="5" style="text-align:center;">لا توجد إحالات حتى الآن. ابدأ بنشر كودك!</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<!-- نافذة محاكاة الشراء (الـ Checkout) لاختبار الكود -->
+<div id="checkoutModal" class="modal">
+    <div class="modal-content" style="width: 500px; background: var(--bg-color);">
+        <span class="close-btn" onclick="closeModal('checkoutModal')">&times;</span>
+        <h2 style="color: var(--primary-color); margin-bottom: 20px; border-bottom: 2px solid var(--border-color); padding-bottom: 10px;">إتمام الشراء 🛒</h2>
+        
+        <div style="background: var(--card-bg); padding: 20px; border-radius: 12px; margin-bottom: 20px; border: 1px solid var(--border-color);">
+            <div class="input-group">
+                <label>خطة الاشتراك</label>
+                <select id="checkoutPlan" class="custom-input" onchange="calculateCheckout()">
+                    <option value="lifetime">مدى الحياة (السعر الأصلي: 2500 ج.م)</option>
+                    <option value="monthly">اشتراك شهري (السعر الأصلي: 350 ج.م)</option>
+                </select>
+            </div>
+
+            <div class="input-group" style="margin-top: 20px;">
+                <label>🏷️ كود الإحالة (اختياري)</label>
+                <div style="display: flex; gap: 10px;">
+                    <input type="text" id="promoCodeInput" class="custom-input" placeholder="أدخل الكود هنا...">
+                    <button type="button" class="save-btn" style="width: 100px; margin: 0; background: var(--exam-color);" onclick="applyPromoCode()">تطبيق</button>
+                </div>
+                <p id="promoMsg" style="font-size: 13px; margin-top: 5px; font-weight: bold;"></p>
+            </div>
+        </div>
+
+        <div style="background: rgba(59, 130, 246, 0.1); padding: 20px; border-radius: 12px; border: 1px dashed var(--primary-color);">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                <span>السعر الأساسي:</span> <strong id="checkoutBasePrice">2500 ج.م</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 10px; color: var(--danger-color);">
+                <span>قيمة الخصم:</span> <strong id="checkoutDiscount">0 ج.م</strong>
+            </div>
+            <hr style="border: none; border-top: 1px solid var(--border-color); margin: 10px 0;">
+            <div style="display: flex; justify-content: space-between; font-size: 20px; color: var(--success-color);">
+                <span>الإجمالي للدفع:</span> <strong id="checkoutFinalPrice">2500 ج.م</strong>
+            </div>
+        </div>
+        
+        <button class="save-btn" style="width: 100%; font-size: 18px; margin-top: 20px;">تأكيد الدفع</button>
+    </div>
+</div>
+
+
+        <div id="reports-view" class="view-section" style="display: none;">
+    <section class="students-section">
+        <div class="section-header">
+            <h2>استخراج التقارير 📊</h2>
+        </div>
+        
+        <div style="background: var(--card-bg); padding: 20px; border-radius: 12px; border: 1px solid var(--border-color); margin-bottom: 20px;">
+            <div class="admin-grid-2" style="margin-bottom: 15px;">
+                <div class="input-group" style="margin: 0;">
+                    <label>نوع التقرير:</label>
+                    <select id="reportType" class="custom-input">
+                        <option value="attendance">تقرير الغياب والحضور</option>
+                        <option value="exams">تقرير درجات الامتحانات</option>
+                        <option value="homework">تقرير درجات الواجبات</option>
+                    </select>
+                </div>
+                <div class="input-group" style="margin: 0;">
+                    <label>المجموعة:</label>
+                    <select id="reportGroup" class="custom-input">
+                        <option value="all">جميع المجموعات</option>
+                        </select>
+                </div>
+            </div>
+            
+            <div class="admin-grid-2">
+                <div class="input-group" style="margin: 0;">
+                    <label>من تاريخ:</label>
+                    <input type="date" id="reportDateFrom" class="custom-input">
+                </div>
+                <div class="input-group" style="margin: 0;">
+                    <label>إلى تاريخ:</label>
+                    <input type="date" id="reportDateTo" class="custom-input">
+                </div>
+            </div>
+            
+            <div style="display: flex; gap: 15px; margin-top: 20px;">
+                <button class="save-btn" style="flex: 2; margin: 0;" onclick="generateAdvancedReport()">⚙️ استخراج التقرير</button>
+                <button class="theme-btn" style="flex: 1; margin: 0; background: #10b981; color: white; border: none; font-weight: bold;" onclick="exportReportToExcel()">📥 تحميل شيت إكسيل</button>
+            </div>
+        </div>
+
+        <div class="table-container" style="overflow-x: auto; max-height: 500px;">
+            <table class="students-table" id="advanced-report-table">
+                <thead id="report-table-head">
+                    <tr><th>قم بتحديد الفلاتر واضغط استخراج التقرير</th></tr>
+                </thead>
+                <tbody id="report-table-body"></tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<div id="logs-view" class="view-section admin-only" style="display: none;">
+    <section class="students-section">
+        <div class="section-header">
+            <div>
+                <h2 style="color: var(--primary-color);">سجل حركات النظام 🕵️‍♂️</h2>
+                <p style="color: var(--text-muted); font-size: 14px;">يحتفظ النظام بآخر 500 حركة تمت لضمان السرعة.</p>
+            </div>
+            <button class="icon-btn danger" onclick="clearSystemLogs()">🗑️ مسح السجل</button>
+        </div>
+        
+        <div class="table-container" style="max-height: 600px; overflow-y: auto;">
+            <table class="students-table">
+                <thead>
+                    <tr>
+                        <th style="width: 20%;">التاريخ والوقت</th>
+                        <th style="width: 15%;">نوع الحركة</th>
+                        <th>التفاصيل</th>
+                    </tr>
+                </thead>
+                <tbody id="system-logs-body">
+                    </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<div id="buildOnlineExamModal" class="modal">
+        <div class="modal-content" style="width: 800px; max-width: 95%; max-height: 90vh; display: flex; flex-direction: column;">
+            <span class="close-btn" onclick="closeModal('buildOnlineExamModal')">&times;</span>
+            <h2 style="color: var(--primary-color); margin-bottom: 15px; border-bottom: 2px solid var(--border-color); padding-bottom: 10px;">🛠️ صانع الامتحانات الإلكترونية</h2>
+            
+            <div style="overflow-y: auto; padding-right: 10px; flex: 1;" id="examBuilderScrollArea">
+                <form id="buildOnlineExamForm">
+                    <div style="background: var(--hover-bg); padding: 20px; border-radius: 12px; margin-bottom: 20px; border: 1px solid var(--border-color);">
+                        <div class="form-grid">
+                            <div class="input-group full-width">
+                                <label>عنوان الامتحان</label>
+                                <input type="text" id="onlineExamTitle" required class="custom-input" placeholder="مثال: امتحان الباب الأول">
+                            </div>
+                            <div class="input-group full-width">
+                                <label>المجموعات المستهدفة (يمكن اختيار أكثر من مجموعة)</label>
+                                <div id="onlineExamGroupsContainer" style="display: flex; gap: 15px; flex-wrap: wrap; background: var(--bg-color); padding: 15px; border-radius: 8px; border: 1px solid var(--border-color); max-height: 120px; overflow-y: auto;">
+                                    </div>
+                            </div>
+                            <div class="input-group">
+                                <label>مدة الامتحان (بالدقائق)</label>
+                                <input type="number" id="onlineExamDuration" required class="custom-input" placeholder="مثال: 60" min="1">
+                            </div>
+                            <div class="input-group" style="display: flex; align-items: flex-end; padding-bottom: 10px;">
+                                <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 15px; font-weight: bold; color: var(--success-color);">
+                                    <input type="checkbox" id="onlineExamAutoShowResult" style="width: 20px; height: 20px; accent-color: var(--success-color);" checked>
+                                    إظهار النتيجة للطالب فوراً
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="examQuestionsContainer"></div>
+                    <div style="display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; background: var(--bg-color); padding: 15px; border-radius: 12px; border: 1px dashed var(--primary-color);">
+                        <p style="width: 100%; margin-bottom: 10px; font-weight: bold; color: var(--text-muted);">➕ أضف سؤالاً جديداً:</p>
+                        <button type="button" class="theme-btn" style="flex: 1; border-color: #3b82f6; color: #3b82f6;" onclick="addQuestionBlock('mcq')">🔘 اختيار من متعدد</button>
+                        <button type="button" class="theme-btn" style="flex: 1; border-color: #10b981; color: #10b981;" onclick="addQuestionBlock('tf')">✔️ صح وخطأ</button>
+                        <button type="button" class="theme-btn" style="flex: 1; border-color: #f59e0b; color: #f59e0b;" onclick="addQuestionBlock('blank')">✍️ أكمل الفراغ</button>
+                        <button type="button" class="theme-btn" style="flex: 1; border-color: #8b5cf6; color: #8b5cf6;" onclick="addQuestionBlock('essay')">📝 مقالي</button>
+                    </div>
+                </form>
+            </div>
+            <div style="padding-top: 15px; border-top: 1px solid var(--border-color); margin-top: 10px;">
+                <button type="button" class="save-btn" style="width: 100%; font-size: 18px;" onclick="saveOnlineExam()">🚀 نشر الامتحان الإلكتروني</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="gradeOnlineExamModal" class="modal" style="z-index: 1000000;">
+        <div class="modal-content" style="width: 750px; max-width: 95%; max-height: 90vh; overflow-y: auto; border-top: 5px solid var(--primary-color);">
+            
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--border-color); padding-bottom: 15px; margin-bottom: 20px;">
+                <h2 style="margin: 0; color: var(--secondary-color);">📝 تقييم إجابات الطالب</h2>
+                <span class="close" onclick="closeModal('gradeOnlineExamModal')" style="font-size: 28px; cursor: pointer; color: var(--danger-color);">&times;</span>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; background: var(--bg-color); padding: 15px; border-radius: 8px; margin-bottom: 20px; font-weight: bold; font-size: 16px; border: 1px solid var(--border-color);">
+                <span id="gradeStudentName" style="color: var(--secondary-color);"></span>
+                <span id="gradeStudentScore" style="color: var(--success-color); font-size: 18px;"></span>
+            </div>
+
+            <div id="studentAnswersContainer" style="display: flex; flex-direction: column; gap: 15px; margin-bottom: 25px;">
+                </div>
+
+            <button class="save-btn" style="width: 100%; font-size: 18px; padding: 15px; box-shadow: 0 4px 10px rgba(249, 115, 22, 0.3);" onclick="saveManualGrades()">💾 حفظ الدرجات والتعديلات</button>
+        </div>
+    </div>
+
+    <div id="platform-exam-details-section" style="display: none;">
+            <div class="section-header" style="margin-bottom: 20px;">
+                <div>
+                    <button class="theme-btn" onclick="backToPlatformExams()" style="margin-bottom: 15px; border-color: var(--primary-color); color: var(--primary-color);">🔙 عودة للامتحانات</button>
+                    <h2 id="platform-exam-title" style="color: #3b82f6; margin-top: 10px;"></h2>
+                </div>
+                <div class="header-actions">
+                    <span class="status-badge" id="platform-exam-stats" style="background: rgba(59, 130, 246, 0.1); color: #3b82f6; font-size: 15px; font-weight: bold; padding: 10px 15px;"></span>
+                </div>
+            </div>
+            <div class="table-container card">
+                <table class="students-table" style="width: 100%;">
+                    <thead>
+                        <tr>
+                            <th>كود الطالب</th>
+                            <th>الاسم</th>
+                            <th>المجموعة</th>
+                            <th>الدرجة</th>
+                            <th>الحالة</th>
+                            <th>إجراء</th>
+                        </tr>
+                    </thead>
+                    <tbody id="platform-exam-submissions-list">
+                        </tbody>
+                </table>
+            </div>
+        </div>
+
+        </main>
+    </div> 
+
+    <!-- النوافذ المنبثقة (Modals) مكانها الصح بره الـ main -->
+<div id="globalAnnouncementModal" class="modal" style="z-index: 1000000;">
+        <div class="modal-content" style="width: 450px; text-align: center; border-top: 5px solid var(--primary-color);">
+            <div class="octo-mascot octo-welcome" style="width: 80px; height: 80px; margin: 0 auto 15px auto;"></div>
+            
+            <h2 id="globalAnnTitle" style="color: var(--primary-color); margin-bottom: 15px; font-size: 22px;">تحديث جديد!</h2>
+            
+            <div id="globalAnnMessage" style="color: var(--text-main); font-size: 15px; line-height: 1.8; margin-bottom: 25px; background: var(--hover-bg); padding: 20px; border-radius: 8px; border: 1px dashed var(--border-color); text-align: right;">
+                </div>
+            
+            <button class="save-btn" style="width: 100%; font-size: 16px;" onclick="dismissGlobalAnnouncement()">فهمت، شكراً 👍</button>
+        </div>
+    </div>
+    <div id="customConfirmModal" class="modal">
+        <div class="modal-content" style="width: 350px; text-align: center; margin: 20% auto;">
+            <!-- 🐙 أخطبوط التحذير -->
+            <div class="octo-mascot octo-error" style="width: 80px; height: 80px; margin: 0 auto 15px auto; display: block;"></div>
+            
+            <h3 id="confirmMessage" style="margin-bottom: 25px; color: var(--text-main);">هل أنت متأكد؟</h3>
+            <div style="display: flex; gap: 10px;">
+                <button id="confirmYesBtn" class="save-btn danger" style="background-color: var(--danger-color); margin:0;">نعم، تأكيد</button>
+                <button onclick="closeModal('customConfirmModal')" class="theme-btn" style="flex:1; margin:0;">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="scannerModal" class="modal"><div class="modal-content" style="width: 400px; text-align: center;"><span class="close-btn" onclick="stopCameraScanner()">&times;</span><h2 style="margin-bottom: 15px; color: var(--primary-color);">مسح الباركود 📷</h2><div id="reader" style="width: 100%; min-height: 300px; border-radius: 12px; overflow: hidden; border: 2px dashed var(--primary-color);"></div><p style="margin-top: 15px; color: var(--text-muted); font-size: 14px;">وجه الكاميرا نحو الباركود للرصد</p></div></div>
+    
+    <div id="pinModal" class="modal"><div class="modal-content" style="width: 300px; text-align: center; margin: 20% auto;"><h3 style="margin-bottom: 15px;">الرقم السري للإدارة</h3><input type="password" id="adminPinInput" class="custom-input" placeholder="****" style="text-align: center; letter-spacing: 5px; font-size: 20px; margin-bottom: 15px;"><div style="display: flex; gap: 10px;"><button onclick="verifyPin()" class="save-btn" style="margin:0;">دخول</button><button onclick="closeModal('pinModal')" class="theme-btn" style="flex:1; margin:0;">إلغاء</button></div></div></div>
+    
+    <div id="closeSessionModal" class="modal">
+        <div class="modal-content" style="width: 450px;">
+            <span class="close-btn" onclick="closeModal('closeSessionModal')">&times;</span>
+            <h2 style="color: var(--danger-color); margin-bottom: 15px;">إغلاق الحصة 🔒</h2>
+            <p style="margin-bottom: 20px; color: var(--text-muted);">اختر محتويات التقرير الذي سيتم إرساله لأولياء الأمور عبر الواتساب:</p>
+            <form id="closeSessionForm">
+                <input type="hidden" id="closeSessionId">
+                <div style="background: var(--bg-color); padding: 15px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 20px;">
+                    <label style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px; font-size: 16px; cursor: pointer;"><input type="checkbox" id="sendAttCheck" checked style="width: 18px; height: 18px; accent-color: var(--primary-color);"> إرسال تقرير الحضور والغياب 📋</label>
+                    <label style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px; font-size: 16px; cursor: pointer;"><input type="checkbox" id="sendExamCheck" checked style="width: 18px; height: 18px; accent-color: var(--primary-color);"> تضمين درجة امتحان اليوم (إن وجد) ⭐</label>
+                    <label style="display: flex; align-items: center; gap: 10px; font-size: 16px; cursor: pointer;"><input type="checkbox" id="sendHwCheck" checked style="width: 18px; height: 18px; accent-color: var(--primary-color);"> تضمين درجة واجب اليوم (إن وجد) 📚</label>
+                </div>
+                
+                <div style="display: flex; gap: 10px;">
+                    <button type="button" class="save-btn" style="background-color: var(--success-color); flex: 2; margin: 0;" onclick="confirmCloseSession(true)">قفل وإرسال التقارير 🚀</button>
+                    <button type="button" class="theme-btn" style="flex: 1; border-color: var(--danger-color); color: var(--danger-color); margin: 0;" onclick="confirmCloseSession(false)">قفل فقط (بدون إرسال) 🤫</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- نافذة إضافة تسليم كتب -->
+    <div id="addBookModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('addBookModal')">&times;</span>
+            <h2 style="color: #0ea5e9; margin-bottom: 20px;">تسليم كتب لسنتر 📘</h2>
+            <form id="addBookForm">
+                <div class="input-group"><label>اسم الكتاب (والصف)</label><input type="text" id="bookNameInput" required class="custom-input" placeholder="مثال: مذكرة مراجعة 3ث"></div>
+                <div class="input-group"><label>اسم السنتر</label><input type="text" id="bookCenterInput" required class="custom-input" placeholder="مثال: سنتر الأوائل"></div>
+                <div class="form-grid">
+                    <div class="input-group"><label>الكمية المسلمة</label><input type="number" id="bookQuantityInput" required class="custom-input" min="1"></div>
+                    <div class="input-group"><label>سعر البيع للطالب (ج.م)</label><input type="number" id="bookPriceInput" required class="custom-input" min="1"></div>
+                </div>
+                <div class="form-grid">
+                    <div class="input-group"><label>قيمة العمولة</label><input type="number" id="bookCommissionValue" required class="custom-input" min="0"></div>
+                    <div class="input-group"><label>نوع العمولة</label><select id="bookCommissionType" class="custom-input"><option value="fixed">مبلغ ثابت (ج.م) للكتاب</option><option value="percentage">نسبة مئوية (%) للكتاب</option></select></div>
+                </div>
+                <button type="submit" class="save-btn" style="background-color: #0ea5e9;">تسجيل العهدة</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- نافذة استلام نقدية -->
+    <div id="receiveBookPaymentModal" class="modal">
+        <div class="modal-content" style="width: 350px; text-align: center; margin: 15% auto;">
+            <span class="close-btn" onclick="closeModal('receiveBookPaymentModal')">&times;</span>
+            <h2 style="color: var(--success-color); margin-bottom: 20px;">استلام نقدية 💰</h2>
+            <form id="receiveBookPaymentForm">
+                <input type="hidden" id="receiveBookId">
+                <div class="input-group">
+                    <label>المبلغ المستلم (ج.م)</label>
+                    <input type="number" id="receiveBookAmount" required class="custom-input" placeholder="أدخل المبلغ..." style="font-size: 20px; text-align: center; font-weight: bold;">
+                </div>
+                <button type="submit" class="save-btn" style="background-color: var(--success-color);">تأكيد الاستلام</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- نافذة تعديل عهدة كتب -->
+    <div id="editBookModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('editBookModal')">&times;</span>
+            <h2 style="color: #f59e0b; margin-bottom: 20px;">تعديل بيانات العهدة ✏️</h2>
+            <form id="editBookForm">
+                <input type="hidden" id="editBookId">
+                <div class="input-group"><label>اسم الكتاب (والصف)</label><input type="text" id="editBookName" required class="custom-input"></div>
+                <div class="input-group"><label>اسم السنتر</label><input type="text" id="editBookCenter" required class="custom-input"></div>
+                <div class="form-grid">
+                    <div class="input-group"><label>الكمية المسلمة</label><input type="number" id="editBookQuantity" required class="custom-input" min="1"></div>
+                    <div class="input-group"><label>سعر البيع للطالب (ج.م)</label><input type="number" id="editBookPrice" required class="custom-input" min="1"></div>
+                </div>
+                <div class="form-grid">
+                    <div class="input-group"><label>قيمة العمولة</label><input type="number" id="editBookCommissionValue" required class="custom-input" min="0"></div>
+                    <div class="input-group"><label>نوع العمولة</label><select id="editBookCommissionType" class="custom-input"><option value="fixed">مبلغ ثابت (ج.م) للكتاب</option><option value="percentage">نسبة مئوية (%) للكتاب</option></select></div>
+                </div>
+                <button type="submit" class="save-btn" style="background-color: #f59e0b;">حفظ التعديلات</button>
+            </form>
+        </div>
+    </div>
+
+
+
+
+
+    <div id="settingsModal" class="modal">
+        <div class="modal-content" style="width: 450px; text-align: center;">
+            <span class="close-btn" onclick="closeModal('settingsModal')">&times;</span>
+            <h2 style="margin-bottom: 20px;">مركز تحكم السيرفر ⚙️</h2>
+            <div id="serverStatusBox" style="padding: 15px; border-radius: 8px; background: var(--bg-color); border: 1px solid var(--border-color); margin-bottom: 20px;">
+                <p style="margin-bottom: 10px;">حالة السيرفر (Node.js): <span id="nodeStatus">يتم الفحص...</span></p>
+                <p>حالة الواتساب: <span id="waStatus">يتم الفحص...</span></p>
+            </div>
+            <div id="qrContainer" style="display: none; background: white; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+                <p style="color: #000; margin-bottom: 10px; font-weight: bold;">امسح الكود لربط الواتساب 👇</p>
+                <div id="qrImage" style="margin: 0 auto;"></div> 
+            </div>
+        </div>
+    </div>
+
+    <div id="addScheduleModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('addScheduleModal')">&times;</span>
+            <h2>إضافة موعد للجدول 📅</h2>
+            <form id="addScheduleForm">
+                <div class="input-group"><label>اليوم</label><select id="schedDay" required class="custom-input"><option value="السبت">السبت</option><option value="الأحد">الأحد</option><option value="الاثنين">الاثنين</option><option value="الثلاثاء">الثلاثاء</option><option value="الأربعاء">الأربعاء</option><option value="الخميس">الخميس</option><option value="الجمعة">الجمعة</option></select></div>
+                <div class="input-group"><label>الوقت</label><input type="time" id="schedTime" required class="custom-input"></div>
+                <div class="input-group"><label>الصف</label><select id="schedLevel" required class="custom-input" onchange="filterGroupsByLevel('schedLevel', 'schedGroup')"><option value="">اختر...</option><option value="الأول الثانوي">الأول الثانوي</option><option value="الثاني الثانوي">الثاني الثانوي</option><option value="الثالث الثانوي">الثالث الثانوي</option></select></div>
+                <div class="input-group"><label>المجموعة (أو السنتر)</label><select id="schedGroup" required class="custom-input"><option value="">اختر الصف أولاً...</option></select></div>
+                <div class="input-group"><label>المكان / السنتر:</label><input type="text" id="schedLocation" class="custom-input" placeholder="اسم السنتر أو المكان" required></div>
+                <button type="submit" class="save-btn">إضافة للجدول</button>
+
+            </form>
+        </div>
+    </div>
+
+    <div id="editSlotModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('editSlotModal')">&times;</span>
+            <h3>✏️ تعديل موعد في الجدول</h3>
+            <input type="hidden" id="editSlotIndex">
+            <div class="input-group">
+                <label>اليوم:</label>
+                <select id="editSlotDay" class="custom-input">
+                    <option value="السبت">السبت</option><option value="الأحد">الأحد</option><option value="الاثنين">الاثنين</option><option value="الثلاثاء">الثلاثاء</option><option value="الأربعاء">الأربعاء</option><option value="الخميس">الخميس</option><option value="الجمعة">الجمعة</option>
+                </select>
+            </div>
+            <div class="input-group"><label>الوقت:</label><input type="time" id="editSlotTime" class="custom-input"></div>
+            <div class="input-group"><label>المجموعة:</label><input type="text" id="editSlotGroup" class="custom-input"></div>
+            <div class="input-group"><label>المكان (السنتر):</label><input type="text" id="editSlotLocation" class="custom-input"></div>
+            <button class="save-btn" onclick="updateScheduleSlot()">حفظ التعديلات ✅</button>
+        </div>
+    </div>
+
+    <div id="addGroupModal" class="modal"><div class="modal-content"><span class="close-btn" onclick="closeModal('addGroupModal')">&times;</span><h2>إضافة مجموعة جديدة</h2><form id="addGroupFormModal"><div class="input-group"><label>اسم المجموعة</label><input type="text" id="newGroupName" required class="custom-input" placeholder="مثال: المنوات - سبت و تلات"></div><div class="input-group"><label>الصف الدراسي</label><select id="newGroupLevel" required class="custom-input"><option value="">اختر...</option><option value="الأول الثانوي">الأول الثانوي</option><option value="الثاني الثانوي">الثاني الثانوي</option><option value="الثالث الثانوي">الثالث الثانوي</option></select></div><button type="submit" class="save-btn">حفظ المجموعة</button></form></div></div>
+    <div id="editGroupModal" class="modal"><div class="modal-content"><span class="close-btn" onclick="closeModal('editGroupModal')">&times;</span><h2>تعديل مجموعة ✏️</h2><form id="editGroupFormModal"><input type="hidden" id="editGroupOriginalName"><div class="input-group"><label>اسم المجموعة الجديد</label><input type="text" id="editGroupName" required class="custom-input"></div><div class="input-group"><label>الصف الدراسي</label><select id="editGroupLevel" required class="custom-input"><option value="الأول الثانوي">الأول الثانوي</option><option value="الثاني الثانوي">الثاني الثانوي</option><option value="الثالث الثانوي">الثالث الثانوي</option></select></div><button type="submit" class="save-btn">حفظ التعديلات</button></form></div></div>
+    
+    <div id="addStudentModal" class="modal"><div class="modal-content student-modal"><span class="close-btn" onclick="closeModal('addStudentModal')">&times;</span><h2>تسجيل طالب جديد</h2><form id="addStudentForm" class="form-grid"><div class="input-group"><label>كود الطالب</label><input type="text" id="studentCode" required class="custom-input" style="font-weight: bold; color: var(--primary-color);"></div><div class="input-group"><label>الاسم</label><input type="text" id="studentName" required class="custom-input"></div><div class="input-group"><label>الصف</label><select id="studentLevel" required class="custom-input" onchange="filterGroupsByLevel('studentLevel', 'studentGroup')"><option value="">اختر...</option><option value="الأول الثانوي">الأول الثانوي</option><option value="الثاني الثانوي">الثاني الثانوي</option><option value="الثالث الثانوي">الثالث الثانوي</option></select></div><div class="input-group"><label>المجموعة</label><select id="studentGroup" required class="custom-input"><option value="">اختر الصف أولاً...</option></select></div><div class="input-group"><label>هاتف الطالب</label><input type="text" id="studentPhone" required class="custom-input"></div><div class="input-group"><label>هاتف ولي الأمر</label><input type="text" id="parentPhone" required class="custom-input"></div><div class="input-group full-width"><label>الجنس</label><select id="studentGender" required class="custom-input"><option value="ذكر">ذكر</option><option value="أنثى">أنثى</option></select></div><button type="submit" class="save-btn full-width">حفظ</button></form></div></div>
+    <div id="editStudentModal" class="modal"><div class="modal-content student-modal"><span class="close-btn" onclick="closeModal('editStudentModal')">&times;</span><h2>تعديل بيانات الطالب ✏️</h2><form id="editStudentForm" class="form-grid"><input type="hidden" id="editStudentCodeOriginal"><div class="input-group"><label>الكود</label><input type="text" id="editStudentCode" required class="custom-input" style="font-weight:bold; color:var(--primary-color);"></div><div class="input-group"><label>الاسم</label><input type="text" id="editStudentName" required class="custom-input"></div><div class="input-group"><label>الصف</label><select id="editStudentLevel" required class="custom-input" onchange="filterGroupsByLevel('editStudentLevel', 'editStudentGroup')"><option value="الأول الثانوي">الأول الثانوي</option><option value="الثاني الثانوي">الثاني الثانوي</option><option value="الثالث الثانوي">الثالث الثانوي</option></select></div><div class="input-group"><label>المجموعة</label><select id="editStudentGroup" required class="custom-input"></select></div><div class="input-group"><label>هاتف الطالب</label><input type="text" id="editStudentPhone" required class="custom-input"></div><div class="input-group"><label>هاتف ولي الأمر</label><input type="text" id="editParentPhone" required class="custom-input"></div><div class="input-group full-width"><label>الجنس</label><select id="editStudentGender" required class="custom-input"><option value="ذكر">ذكر</option><option value="أنثى">أنثى</option></select></div><button type="submit" class="save-btn full-width">تحديث</button></form></div></div>
+    
+    <div id="addSessionModal" class="modal"><div class="modal-content"><span class="close-btn" onclick="closeModal('addSessionModal')">&times;</span><h2>فتح حصة 🎯</h2><form id="addSessionForm"><div class="input-group"><label>الصف</label><select id="sessionLevelSelect" class="custom-input" onchange="filterGroupsByLevel('sessionLevelSelect', 'sessionGroupSelect')" required><option value="">اختر...</option><option value="الأول الثانوي">الأول الثانوي</option><option value="الثاني الثانوي">الثاني الثانوي</option><option value="الثالث الثانوي">الثالث الثانوي</option></select></div><!-- أضف هذا الحقل قبل حقل المجموعة -->
+<div class="input-group full-width">
+    <label>المدرس 👨‍🏫</label>
+    <select id="studentTeacher" required class="custom-input" onchange="filterGroupsByLevelAndTeacher('studentLevel', 'studentTeacher', 'studentGroup')">
+        <option value="">اختر المدرس...</option>
+    </select>
+</div><div class="input-group"><label>المجموعة</label><select id="sessionGroupSelect" required class="custom-input"><option value="">اختر الصف أولاً...</option></select></div><div class="input-group"><label>التاريخ</label><input type="date" id="sessionDate" required class="custom-input"></div><div class="input-group"><label>الموضوع</label><input type="text" id="sessionTopic" class="custom-input"></div><div class="premium-box" style="margin-top: 20px; padding: 15px; border: 1px dashed var(--primary-color); border-radius: 8px; background: rgba(59, 130, 246, 0.05);"><h4 style="margin-bottom: 10px; color: var(--primary-color);">✨ أوتوماتيك:</h4><label style="display: flex; gap: 10px;"><input type="checkbox" id="autoExamCheck" onchange="toggleAutoInputs()"> إنشاء امتحان</label><input type="number" id="autoExamScore" placeholder="الدرجة؟" class="custom-input" style="display: none; margin-bottom: 15px;" min="1"><label style="display: flex; gap: 10px;"><input type="checkbox" id="autoHwCheck" onchange="toggleAutoInputs()"> تكليف واجب</label><input type="number" id="autoHwScore" placeholder="الدرجة؟" class="custom-input" style="display: none; margin-top: 10px;" min="1"></div><button type="submit" class="save-btn" style="margin-top: 20px;">إنشاء الحصة</button></form></div></div>
+    <div id="addHwModal" class="modal"><div class="modal-content"><span class="close-btn" onclick="closeModal('addHwModal')">&times;</span><h2>واجب جديد</h2><form id="addHwForm"><div class="input-group"><select id="hwLevelSelect" class="custom-input" onchange="filterGroupsByLevel('hwLevelSelect', 'hwGroupSelect')" required><option value="">الصف...</option><option value="الأول الثانوي">الأول الثانوي</option><option value="الثاني الثانوي">الثاني الثانوي</option><option value="الثالث الثانوي">الثالث الثانوي</option></select></div><div class="input-group"><select id="hwGroupSelect" required class="custom-input"><option value="">المجموعة...</option></select></div><div class="input-group"><input type="text" id="hwName" required placeholder="الاسم/الصفحة" class="custom-input"></div><div class="input-group"><input type="number" id="hwMaxScore" required min="1" placeholder="الدرجة من" class="custom-input"></div><div class="input-group"><input type="date" id="hwDate" required class="custom-input"></div><button type="submit" class="save-btn" style="background-color: var(--hw-color);">إنشاء</button></form></div></div>
+    <div id="addExamModal" class="modal"><div class="modal-content"><span class="close-btn" onclick="closeModal('addExamModal')">&times;</span><h2>امتحان جديد</h2><form id="addExamForm"><div class="input-group"><select id="examLevelSelect" class="custom-input" onchange="filterGroupsByLevel('examLevelSelect', 'examGroupSelect')" required><option value="">الصف...</option><option value="الأول الثانوي">الأول الثانوي</option><option value="الثاني الثانوي">الثاني الثانوي</option><option value="الثالث الثانوي">الثالث الثانوي</option></select></div><div class="input-group"><select id="examGroupSelect" required class="custom-input"><option value="">المجموعة...</option></select></div><div class="input-group"><input type="text" id="examName" required placeholder="الاسم" class="custom-input"></div><div class="input-group"><input type="number" id="examMaxScore" required min="1" placeholder="الدرجة من" class="custom-input"></div><div class="input-group"><input type="date" id="examDate" required class="custom-input"></div><button type="submit" class="save-btn exam-btn">إنشاء</button></form></div></div>
+    <div id="editExamModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('editExamModal')">&times;</span>
+            <h2 style="color: var(--exam-color); margin-bottom: 20px;">تعديل الامتحان ✏️</h2>
+            <form id="editExamForm">
+                <input type="hidden" id="editExamId">
+                <div class="input-group"><label>اسم الامتحان</label><input type="text" id="editExamName" required class="custom-input"></div>
+                <div class="input-group"><label>الدرجة من</label><input type="number" id="editExamMaxScore" required class="custom-input"></div>
+                <div class="input-group"><label>التاريخ</label><input type="date" id="editExamDate" required class="custom-input"></div>
+                <button type="submit" class="save-btn exam-btn">حفظ التعديلات</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="editHwModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('editHwModal')">&times;</span>
+            <h2 style="color: var(--hw-color); margin-bottom: 20px;">تعديل الواجب ✏️</h2>
+            <form id="editHwForm">
+                <input type="hidden" id="editHwId">
+                <div class="input-group"><label>اسم الواجب</label><input type="text" id="editHwName" required class="custom-input"></div>
+                <div class="input-group"><label>الدرجة من</label><input type="number" id="editHwMaxScore" required class="custom-input"></div>
+                <div class="input-group"><label>التاريخ</label><input type="date" id="editHwDate" required class="custom-input"></div>
+                <button type="submit" class="save-btn hw-btn">حفظ التعديلات</button>
+            </form>
+        </div>
+    </div>
+    <div id="editSessionModal" class="modal"><div class="modal-content"><form id="editSessionForm"><input type="hidden" id="editSessionId"><div class="input-group"><input type="date" id="editSessionDate" class="custom-input"></div><div class="input-group"><input type="text" id="editSessionTopic" class="custom-input"></div><button type="submit" class="save-btn">حفظ</button></form></div></div>
+    <div id="addStudentToGroupModal" class="modal"><div class="modal-content"><div style="display: flex; gap: 10px; margin-bottom: 20px;"><button class="theme-btn" onclick="switchAddStudentTab('existing')">طالب مسجل</button><button class="theme-btn" onclick="switchAddStudentTab('new')">طالب جديد</button></div><form id="addExistingStudentForm"><div class="input-group"><select id="existingStudentSelect" class="custom-input"></select></div><button type="submit" class="save-btn">إضافة للمجموعة</button></form><div id="newStudentTabContent" style="display: none;"><button type="button" class="save-btn" onclick="goToNewStudentForm()">انتقال لتسجيل طالب جديد</button></div></div></div>
+
+<!-- زرار فتح الشات -->
+<button id="shefo-assistant-btn" onclick="openShefoChat()" style="width: 75px; height: 75px; padding: 0; border-radius: 50%; display: flex; justify-content: center; align-items: center; opacity: 0.75; transition: all 0.3s ease; box-shadow: 0 4px 10px rgba(0,0,0,0.2); border: 2px solid rgba(255,255,255,0.2);" onmouseover="this.style.opacity='1'; this.style.transform='scale(1.1)';" onmouseout="this.style.opacity='0.75'; this.style.transform='scale(1)';">
+    <!-- أخطبوط الدعم الفني مصغر -->
+    <div class="octo-mascot octo-support" style="width: 55px; height: 55px; min-width: 55px; margin: 0; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));"></div>
+</button>
+
+<!-- نافذة شات ميرا (WhatsApp Style) -->
+<div id="shefo-chat-overlay" class="shefo-chat-overlay" style="display: none;">
+    <div class="shefo-chat-box" dir="rtl">
+        <!-- الهيدر -->
+        <div class="shefo-chat-header">
+            <div class="shefo-header-info">
+               <div class="shefo-avatar-chat" style="background: linear-gradient(135deg, #3b82f6, #8b5cf6); color: white; display: flex; justify-content: center; align-items: center; border-radius: 50%; width: 45px; height: 45px; box-shadow: 0 4px 10px rgba(139, 92, 246, 0.3);">
+    <div class="shefo-avatar-chat" style="background: transparent; box-shadow: none; padding: 0;">
+    <!-- أخطبوط الدعم الفني مصغر -->
+    <div class="octo-mascot octo-support" style="width: 50px; height: 50px; background-size: 400% 200%;"></div>
+</div>
+        <path d="M12 8V4H8"></path>
+        <rect width="16" height="12" x="4" y="8" rx="2"></rect>
+        <path d="M2 14h2"></path>
+        <path d="M20 14h2"></path>
+        <path d="M15 13v2"></path>
+        <path d="M9 13v2"></path>
+    </svg>
+</div>
+                <div class="shefo-name-status">
+                    <h3>أوكتو</h3>
+                    <p id="shefo-status">متصل الآن ✅</p>
+                </div>
+            </div>
+            <button class="close-chat-btn" onclick="closeShefoChat()">✖</button>
+        </div>
+        
+        <!-- مساحة الرسايل -->
+        <div class="shefo-chat-messages" id="shefo-chat-messages">
+            <div class="shefo-message bot-message">
+                أهلاً بيك يا صاحبي! أنا ميرا.. أقدر أساعدك في إيه النهاردة؟ (تقدر تكتبلي أو تبعتلي فويس) 🎤✍️
+            </div>
+        </div>
+        
+        <!-- منطقة الإدخال (صوت وكتابة) -->
+        <div class="shefo-chat-input-area">
+            <button id="shefo-mic-btn" onclick="toggleShefoMic()" title="تحدث بالصوت">🎙️</button>
+            <input type="text" id="shefo-text-input" placeholder="اكتب رسالتك هنا..." onkeypress="handleShefoKeyPress(event)">
+            <button id="shefo-send-btn" onclick="sendShefoMessage()" title="إرسال">➤</button>
+        </div>
+    </div>
+</div>
+
+<!-- نافذة طلب كروت ID -->
+    <div id="requestIdCardsModal" class="modal">
+        <div class="modal-content" style="width: 450px;">
+            <span class="close-btn" onclick="closeModal('requestIdCardsModal')">&times;</span>
+            <h2 style="color: #8b5cf6; margin-bottom: 5px;">طلب طباعة كروت ID 💳</h2>
+            <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 20px;">املأ البيانات وسنتواصل معك قريباً لتأكيد التكلفة والتسليم.</p>
+            
+            <form id="requestIdCardsForm">
+                <div class="input-group">
+                    <label>اسم المدرس</label>
+                    <input type="text" id="idCardTeacherName" required class="custom-input" placeholder="مثال: مستر محمد ربيع">
+                </div>
+                
+                <div class="input-group">
+                    <label>رقم الواتساب للتواصل 📞</label>
+                    <input type="text" id="idCardTeacherPhone" required class="custom-input" placeholder="01.........">
+                </div>
+
+                <div class="input-group">
+                    <label>عنوان التوصيل أو اسم السنتر</label>
+                    <input type="text" id="idCardAddress" required class="custom-input" placeholder="مثال: الحوامدية، شارع ...، سنتر الأوائل">
+                </div>
+                
+                <div class="form-grid" style="display: flex; gap: 15px;">
+                    <div class="input-group" style="flex: 1;">
+                        <label>من كود رقم:</label>
+                        <input type="number" id="idCardFrom" required class="custom-input" min="1" placeholder="مثال: 1">
+                    </div>
+                    <div class="input-group" style="flex: 1;">
+                        <label>إلى رقم:</label>
+                        <input type="number" id="idCardTo" required class="custom-input" min="1" placeholder="مثال: 500">
+                    </div>
+                </div>
+
+                <button type="submit" class="save-btn" style="width: 100%; background-color: #8b5cf6; font-size: 16px;">إتمام الطلب ✅</button>
+            </form>
+        </div>
+    </div>
+
+
+
+    <div id="demoRegistrationModal" class="login-overlay" style="display: none; z-index: 10000000;">
+        <div class="login-card" style="width: 400px;">
+            <h2 style="color: var(--primary); margin-bottom: 10px;">أهلاً بك في النسخة التجريبية 🚀</h2>
+            <p style="color: var(--text-muted); margin-bottom: 20px; font-size: 14px;">يرجى إدخال بياناتك لبدء تجربة EduTrack لمدة 7 أيام مجاناً</p>
+            <form id="demoRegistrationForm">
+                <div class="input-group" style="text-align: right;">
+                    <label>الاسم</label>
+                    <input type="text" id="demoTeacherName" required class="custom-input" placeholder="مثال: مستر أحمد">
+                </div>
+                <div class="input-group" style="text-align: right;">
+                    <label>رقم الواتساب للتواصل</label>
+                    <input type="text" id="demoTeacherPhone" required class="custom-input" placeholder="01.........">
+                </div>
+                <button type="submit" class="save-btn" style="margin-top: 15px; width: 100%;">بدء التجربة الآن ✨</button>
+                <button type="button" class="theme-btn" style="width: 100%; margin-top: 10px;" onclick="document.getElementById('demoRegistrationModal').style.display='none';">إلغاء</button>
+            </form>
+        </div>
+    </div>
+
+
+
+    
+<div id="buildOnlineExamModal" class="modal">
+        <div class="modal-content" style="width: 800px; max-width: 95%; max-height: 90vh; display: flex; flex-direction: column;">
+            <span class="close-btn" onclick="closeModal('buildOnlineExamModal')">&times;</span>
+            <h2 style="color: var(--primary-color); margin-bottom: 15px; border-bottom: 2px solid var(--border-color); padding-bottom: 10px;">🛠️ صانع الامتحانات الإلكترونية</h2>
+            
+            <div style="overflow-y: auto; padding-right: 10px; flex: 1;" id="examBuilderScrollArea">
+                <form id="buildOnlineExamForm">
+                    <div style="background: var(--hover-bg); padding: 20px; border-radius: 12px; margin-bottom: 20px; border: 1px solid var(--border-color);">
+                        <div class="form-grid">
+                            <div class="input-group full-width">
+                                <label>عنوان الامتحان</label>
+                                <input type="text" id="onlineExamTitle" required class="custom-input" placeholder="مثال: امتحان الباب الأول">
+                            </div>
+                            <div class="input-group full-width">
+                                <label>المجموعات المستهدفة (يمكن اختيار أكثر من مجموعة)</label>
+                                <div id="onlineExamGroupsContainer" style="display: flex; gap: 15px; flex-wrap: wrap; background: var(--bg-color); padding: 15px; border-radius: 8px; border: 1px solid var(--border-color); max-height: 120px; overflow-y: auto;">
+                                    </div>
+                            </div>
+                            <div class="input-group">
+                                <label>مدة الامتحان (بالدقائق)</label>
+                                <input type="number" id="onlineExamDuration" required class="custom-input" placeholder="مثال: 60" min="1">
+                            </div>
+                            <div class="input-group" style="display: flex; align-items: flex-end; padding-bottom: 10px;">
+                                <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 15px; font-weight: bold; color: var(--success-color);">
+                                    <input type="checkbox" id="onlineExamAutoShowResult" style="width: 20px; height: 20px; accent-color: var(--success-color);" checked>
+                                    إظهار النتيجة للطالب فوراً
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="examQuestionsContainer"></div>
+                    <div style="display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; background: var(--bg-color); padding: 15px; border-radius: 12px; border: 1px dashed var(--primary-color);">
+                        <p style="width: 100%; margin-bottom: 10px; font-weight: bold; color: var(--text-muted);">➕ أضف سؤالاً جديداً:</p>
+                        <button type="button" class="theme-btn" style="flex: 1; border-color: #3b82f6; color: #3b82f6;" onclick="addQuestionBlock('mcq')">🔘 اختيار من متعدد</button>
+                        <button type="button" class="theme-btn" style="flex: 1; border-color: #10b981; color: #10b981;" onclick="addQuestionBlock('tf')">✔️ صح وخطأ</button>
+                        <button type="button" class="theme-btn" style="flex: 1; border-color: #f59e0b; color: #f59e0b;" onclick="addQuestionBlock('blank')">✍️ أكمل الفراغ</button>
+                        <button type="button" class="theme-btn" style="flex: 1; border-color: #8b5cf6; color: #8b5cf6;" onclick="addQuestionBlock('essay')">📝 مقالي</button>
+                    </div>
+                </form>
+            </div>
+            <div style="padding-top: 15px; border-top: 1px solid var(--border-color); margin-top: 10px;">
+                <button type="button" class="save-btn" style="width: 100%; font-size: 18px;" onclick="saveOnlineExam()">🚀 نشر الامتحان الإلكتروني</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- ✏️ نافذة تعديل كورس موجود -->
+    <!-- ========================================== -->
+    <div id="editCourseModal" class="modal" style="z-index: 1000000;">
+        <div class="modal-content" style="width: 800px; max-width: 95%; max-height: 90vh; overflow-y: auto; border-top: 5px solid #f59e0b;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--border-color); padding-bottom: 15px; margin-bottom: 20px;">
+                <h2 style="margin: 0; color: #f59e0b;">✏️ تعديل بيانات الكورس</h2>
+                <span class="close" onclick="closeModal('editCourseModal')" style="font-size: 28px; cursor: pointer; color: var(--danger-color);">&times;</span>
+            </div>
+
+            <form id="editCourseForm">
+                <input type="hidden" id="editLecId">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <div class="input-group full-width" style="grid-column: span 2;">
+                        <label>اسم الكورس</label>
+                        <input type="text" id="editLecTitle" class="custom-input" required>
+                    </div>
+                    
+                    <div class="input-group">
+                        <label>الصف الدراسي المستهدف</label>
+                        <select id="editLecLevel" class="custom-input" onchange="filterCourseSessions('editLecLevel', 'editLecSessionsContainer')"></select>
+                    </div>
+
+                    <div class="input-group">
+                        <label style="color: var(--success-color); font-weight: bold;">ربط الكورس بحصص</label>
+                        <div id="editLecSessionsContainer" style="display: flex; gap: 10px; flex-wrap: wrap; background: var(--bg-color); padding: 15px; border-radius: 8px; border: 1px dashed var(--success-color); max-height: 120px; overflow-y: auto;">
+                        </div>
+                    </div>
+
+                    <div class="input-group">
+                        <label>نوع الكورس</label>
+                        <select id="editLecType" class="custom-input" onchange="document.getElementById('editPriceContainer').style.display = this.value === 'paid' ? 'block' : 'none'">
+                            <option value="free">مجاني</option>
+                            <option value="paid">مدفوع</option>
+                        </select>
+                    </div>
+
+                    <div class="input-group" id="editPriceContainer" style="display: none;">
+                        <label>السعر (ج.م)</label>
+                        <input type="number" id="editLecPrice" class="custom-input" min="0">
+                    </div>
+
+                    <div class="input-group" style="grid-column: span 2;">
+                        <label>تغيير صورة الغلاف (اختر صورة جديدة أو اتركها كما هي)</label>
+                        <input type="file" id="editLecImageFile" class="custom-input" accept="image/png, image/jpeg, image/jpg">
+                        <input type="hidden" id="editLecImageBase64"> </div>
+
+                    <div class="input-group" style="grid-column: span 2; background: var(--bg-color); padding: 15px; border-radius: 8px; border: 1px dashed #f59e0b;">
+                        <label style="color: var(--secondary-color); font-size: 16px; margin-bottom: 10px;">فيديوهات الكورس 🎥</label>
+                        <div id="editCourseVideosContainer"></div>
+                        <button type="button" class="theme-btn" style="width: auto; padding: 8px 15px; margin-top: 5px; border-color: #f59e0b; color: #f59e0b;" onclick="addEditCourseVideoRow()">➕ إضافة فيديو آخر</button>
+                    </div>
+
+                    <div class="input-group" style="grid-column: span 2;">
+                        <label>وصف الكورس</label>
+                        <textarea id="editLecDesc" class="custom-input" rows="3"></textarea>
+                    </div>
+                </div>
+                <button type="button" class="save-btn" style="width: 100%; background: #f59e0b;" onclick="saveEditedCourse()">💾 حفظ التعديلات</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 📊 نافذة التراكر (إحصائيات مشاهدات الكورس) -->
+    <!-- ========================================== -->
+    <div id="courseContentModal" class="modal" style="z-index: 1000000;">
+        <div class="modal-content" style="width: 700px; max-width: 95%; max-height: 90vh; overflow-y: auto; border-top: 5px solid #3b82f6;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--border-color); padding-bottom: 15px; margin-bottom: 20px;">
+                <h2 id="contentCourseTitle" style="margin: 0; color: #3b82f6;">📜 محتوى الكورس</h2>
+                <span class="close" onclick="closeModal('courseContentModal')" style="font-size: 28px; cursor: pointer; color: var(--danger-color);">&times;</span>
+            </div>
+            
+            <div id="courseVideosList" style="display: flex; flex-direction: column; gap: 12px;">
+                </div>
+        </div>
+    </div>
+
+    <div id="courseAnalyticsModal" class="modal" style="z-index: 1000005;">
+        <div class="modal-content" style="width: 800px; max-width: 95%; max-height: 90vh; overflow-y: auto; border-top: 5px solid #8b5cf6;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--border-color); padding-bottom: 15px; margin-bottom: 20px;">
+                <h2 id="analyticsVideoTitle" style="margin: 0; color: #8b5cf6;">📊 إحصائيات المشاهدة</h2>
+                <span class="close" onclick="closeModal('courseAnalyticsModal')" style="font-size: 28px; cursor: pointer; color: var(--danger-color);">&times;</span>
+            </div>
+            
+            <div class="table-container card">
+                <table class="students-table" style="width: 100%;">
+                    <thead>
+                        <tr>
+                            <th>كود الطالب</th>
+                            <th>الاسم</th>
+                            <th>المشاهدات</th>
+                            <th>تاريخ آخر مشاهدة</th>
+                        </tr>
+                    </thead>
+                    <tbody id="course-analytics-list">
+                        </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+
+
+    <div id="assistantPermissionsModal" class="modal" style="z-index: 1000000;">
+        <div class="modal-content" style="width: 500px; max-width: 95%;">
+            <span class="close-btn" onclick="closeModal('assistantPermissionsModal')">&times;</span>
+            <h2 style="color: #f59e0b; margin-bottom: 10px; margin-top:0;">⚙️ تحديد الصلاحيات</h2>
+            <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 20px;">اختر الصفحات التي يُسمح لهذا المساعد برؤيتها والتعديل عليها:</p>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; background: var(--bg-color); padding: 20px; border-radius: 8px; border: 1px solid var(--border-color); max-height: 350px; overflow-y: auto; text-align: right;">
+                <label style="cursor: pointer; font-weight: bold;"><input type="checkbox" class="perm-cb" value="dashboard" checked style="accent-color: #f59e0b; width:18px; height:18px;"> الرئيسية 📊</label>
+                <label style="cursor: pointer; font-weight: bold;"><input type="checkbox" class="perm-cb" value="schedule" checked style="accent-color: #f59e0b; width:18px; height:18px;"> الجدول 📅</label>
+                <label style="cursor: pointer; font-weight: bold;"><input type="checkbox" class="perm-cb" value="students" checked style="accent-color: #f59e0b; width:18px; height:18px;"> إدارة الطلاب 🎓</label>
+                <label style="cursor: pointer; font-weight: bold;"><input type="checkbox" class="perm-cb" value="groups" checked style="accent-color: #f59e0b; width:18px; height:18px;"> المجموعات 📚</label>
+                <label style="cursor: pointer; font-weight: bold;"><input type="checkbox" class="perm-cb" value="attendance" checked style="accent-color: #f59e0b; width:18px; height:18px;"> سجل الحضور 📋</label>
+                <label style="cursor: pointer; font-weight: bold;"><input type="checkbox" class="perm-cb" value="homework" checked style="accent-color: #f59e0b; width:18px; height:18px;"> الواجبات 📝</label>
+                <label style="cursor: pointer; font-weight: bold;"><input type="checkbox" class="perm-cb" value="exams" checked style="accent-color: #f59e0b; width:18px; height:18px;"> الامتحانات 📝</label>
+                <label style="cursor: pointer; font-weight: bold;"><input type="checkbox" class="perm-cb" value="leaderboard" checked style="accent-color: #f59e0b; width:18px; height:18px;"> لوحة الشرف 🏆</label>
+                <label style="cursor: pointer; font-weight: bold;"><input type="checkbox" class="perm-cb" value="platform" style="accent-color: #f59e0b; width:18px; height:18px;"> المنصة 💻</label>
+                <label style="cursor: pointer; font-weight: bold;"><input type="checkbox" class="perm-cb" value="books" style="accent-color: #f59e0b; width:18px; height:18px;"> إدارة الكتب 📘</label>
+                <label style="cursor: pointer; font-weight: bold;"><input type="checkbox" class="perm-cb" value="reports" style="accent-color: #f59e0b; width:18px; height:18px;"> التقارير 📈</label>
+                <label style="cursor: pointer; font-weight: bold;"><input type="checkbox" class="perm-cb" value="atrisk" style="accent-color: #f59e0b; width:18px; height:18px;"> تحت الملاحظة 🚨</label>
+                <label style="cursor: pointer; font-weight: bold;"><input type="checkbox" class="perm-cb" value="broadcast" style="accent-color: #f59e0b; width:18px; height:18px;"> الإرسال الجماعي 📢</label>
+                <label style="cursor: pointer; font-weight: bold; color: var(--danger-color);"><input type="checkbox" class="perm-cb" value="finance" style="accent-color: var(--danger-color); width:18px; height:18px;"> الخزنة والماليات 💰</label>
+            </div>
+            <button class="save-btn" style="margin-top: 20px; width: 100%; background: #f59e0b;" onclick="closeModal('assistantPermissionsModal')">حفظ الصلاحيات مؤقتاً 🔒</button>
+        </div>
+    </div>
+
+
+
+    <div id="editAssistantPermissionsModal" class="modal" style="z-index: 1000000;">
+        <div class="modal-content" style="width: 500px; max-width: 95%;">
+            <span class="close-btn" onclick="closeModal('editAssistantPermissionsModal')">&times;</span>
+            <h2 style="color: #f59e0b; margin-bottom: 10px; margin-top:0;">⚙️ تعديل صلاحيات المساعد</h2>
+            <input type="hidden" id="editPermAsstUser">
+            <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 20px;">تعديل الصفحات المسموح برؤيتها للمساعد المختار:</p>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; background: var(--bg-color); padding: 20px; border-radius: 8px; border: 1px solid var(--border-color); max-height: 350px; overflow-y: auto; text-align: right;">
+                <label style="cursor: pointer; font-weight: bold;"><input type="checkbox" class="edit-perm-cb" value="dashboard" style="accent-color: #f59e0b; width:18px; height:18px;"> الرئيسية 📊</label>
+                <label style="cursor: pointer; font-weight: bold;"><input type="checkbox" class="edit-perm-cb" value="schedule" style="accent-color: #f59e0b; width:18px; height:18px;"> الجدول 📅</label>
+                <label style="cursor: pointer; font-weight: bold;"><input type="checkbox" class="edit-perm-cb" value="students" style="accent-color: #f59e0b; width:18px; height:18px;"> إدارة الطلاب 🎓</label>
+                <label style="cursor: pointer; font-weight: bold;"><input type="checkbox" class="edit-perm-cb" value="groups" style="accent-color: #f59e0b; width:18px; height:18px;"> المجموعات 📚</label>
+                <label style="cursor: pointer; font-weight: bold;"><input type="checkbox" class="edit-perm-cb" value="attendance" style="accent-color: #f59e0b; width:18px; height:18px;"> سجل الحضور 📋</label>
+                <label style="cursor: pointer; font-weight: bold;"><input type="checkbox" class="edit-perm-cb" value="homework" style="accent-color: #f59e0b; width:18px; height:18px;"> الواجبات 📝</label>
+                <label style="cursor: pointer; font-weight: bold;"><input type="checkbox" class="edit-perm-cb" value="exams" style="accent-color: #f59e0b; width:18px; height:18px;"> الامتحانات 📝</label>
+                <label style="cursor: pointer; font-weight: bold;"><input type="checkbox" class="edit-perm-cb" value="leaderboard" style="accent-color: #f59e0b; width:18px; height:18px;"> لوحة الشرف 🏆</label>
+                <label style="cursor: pointer; font-weight: bold;"><input type="checkbox" class="edit-perm-cb" value="platform" style="accent-color: #f59e0b; width:18px; height:18px;"> المنصة 💻</label>
+                <label style="cursor: pointer; font-weight: bold;"><input type="checkbox" class="edit-perm-cb" value="books" style="accent-color: #f59e0b; width:18px; height:18px;"> إدارة الكتب 📘</label>
+                <label style="cursor: pointer; font-weight: bold;"><input type="checkbox" class="edit-perm-cb" value="reports" style="accent-color: #f59e0b; width:18px; height:18px;"> التقارير 📈</label>
+                <label style="cursor: pointer; font-weight: bold;"><input type="checkbox" class="edit-perm-cb" value="atrisk" style="accent-color: #f59e0b; width:18px; height:18px;"> تحت الملاحظة 🚨</label>
+                <label style="cursor: pointer; font-weight: bold;"><input type="checkbox" class="edit-perm-cb" value="broadcast" style="accent-color: #f59e0b; width:18px; height:18px;"> الإرسال الجماعي 📢</label>
+                <label style="cursor: pointer; font-weight: bold; color: var(--danger-color);"><input type="checkbox" class="edit-perm-cb" value="finance" style="accent-color: var(--danger-color); width:18px; height:18px;"> الخزنة والماليات 💰</label>
+            </div>
+            <button id="saveEditPermBtn" class="save-btn" style="margin-top: 20px; width: 100%; background: #f59e0b;" onclick="saveEditedPermissions()">حفظ التعديلات ✅</button>
+        </div>
+    </div>
+
+
+
+    <!-- ========================================== -->
+    <!-- 💳 نافذة الأكواد الجديدة (نسخ وإكسيل) -->
+    <!-- ========================================== -->
+    <div id="newCodesModal" class="modal" style="z-index: 1000000;">
+        <div class="modal-content" style="width: 500px; max-width: 95%; text-align: center; border-top: 5px solid var(--success-color);">
+            <span class="close-btn" onclick="closeModal('newCodesModal')">&times;</span>
+            <div class="octo-mascot octo-success" style="width: 80px; height: 80px; margin: 0 auto 15px auto; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.2));"></div>
+            
+            <h2 style="color: var(--success-color); margin-bottom: 10px;">تم التوليد بنجاح! 🎉</h2>
+            <p style="color: var(--text-muted); margin-bottom: 20px;">تم إنشاء <span id="newCodesCountDisplay" style="font-weight: 900; color: var(--primary-color); font-size: 18px;">0</span> أكواد بقيمة <span id="newCodesAmountDisplay" style="font-weight: 900; color: var(--primary-color); font-size: 18px;">0</span> ج.م للكود الواحد.</p>
+            
+            <div style="background: var(--bg-color); border: 2px dashed var(--border-color); border-radius: 8px; padding: 15px; max-height: 200px; overflow-y: auto; margin-bottom: 25px; direction: ltr; font-family: monospace; font-size: 18px; font-weight: bold; color: var(--primary-color); letter-spacing: 3px;" id="newCodesListDisplay">
+                <!-- الأكواد هتظهر هنا -->
+            </div>
+
+            <div style="display: flex; gap: 15px;">
+                <button class="save-btn" style="flex: 1; margin: 0; background: var(--primary-color); font-size: 16px; box-shadow: 0 4px 10px rgba(59, 130, 246, 0.3);" onclick="copyNewCodes()">📋 نسخ الأكواد</button>
+                <button class="theme-btn" style="flex: 1; margin: 0; border-color: #10b981; color: #10b981; font-weight: bold; font-size: 16px; border-width: 2px;" onclick="downloadNewCodesExcel()">📥 تحميل إكسيل</button>
+            </div>
+        </div>
+    </div>
+
+
+
+    <div id="reportResultsModal" class="modal" style="z-index: 1000005;">
+        <div class="modal-content" style="width: 500px; text-align: center; border-top: 5px solid #10b981;">
+            <span class="close-btn" onclick="closeModal('reportResultsModal')">&times;</span>
+            <div class="octo-mascot octo-success" style="width: 80px; height: 80px; margin: 0 auto 15px auto;"></div>
+            
+            <h2 style="color: #10b981; margin-bottom: 10px;">إحصائيات إرسال الواتساب 🚀</h2>
+            <p style="color: var(--text-muted); margin-bottom: 25px; font-weight: bold;">إليك نتيجة تسليم التقارير لأولياء الأمور والطلاب:</p>
+            
+            <div style="display: flex; gap: 15px; margin-bottom: 25px;">
+                <div style="flex: 1; background: rgba(16, 185, 129, 0.1); border: 1px solid #10b981; padding: 15px; border-radius: 12px;">
+                    <h3 style="color: #10b981; margin: 0 0 5px 0; font-size: 24px;" id="reportSuccessCount">0</h3>
+                    <p style="margin: 0; color: var(--text-main); font-size: 14px; font-weight: bold;">رسالة ناجحة ✅</p>
+                    <button class="theme-btn" style="width: 100%; margin-top: 10px; background: #10b981; color: white; border: none; font-size: 12px; padding: 5px;" onclick="downloadReportExcel('success')">📥 إكسيل الناجحين</button>
+                </div>
+                
+                <div style="flex: 1; background: rgba(239, 68, 68, 0.1); border: 1px solid #ef4444; padding: 15px; border-radius: 12px;">
+                    <h3 style="color: #ef4444; margin: 0 0 5px 0; font-size: 24px;" id="reportFailedCount">0</h3>
+                    <p style="margin: 0; color: var(--text-main); font-size: 14px; font-weight: bold;">فشل الإرسال ❌</p>
+                    <button class="theme-btn" style="width: 100%; margin-top: 10px; background: #ef4444; color: white; border: none; font-size: 12px; padding: 5px;" onclick="downloadReportExcel('failed')">📥 إكسيل الفاشلين</button>
+                </div>
+            </div>
+            
+            <div style="background: var(--hover-bg); padding: 10px; border-radius: 8px; font-size: 13px; color: var(--text-muted); text-align: right; border: 1px dashed var(--border-color);">
+                💡 <strong>ملاحظة:</strong> الأرقام الفاشلة إما لا تمتلك واتساب، أو مكتوبة بشكل خاطئ. قم بتنزيل ملف الإكسيل لمراجعتها.
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة إضافة مدرس -->
+<div id="addTeacherModal" class="modal">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeModal('addTeacherModal')">&times;</span>
+        <h2 style="color: #8b5cf6; margin-bottom: 20px;">إضافة مدرس جديد 👨‍🏫</h2>
+        <form id="addTeacherForm">
+            <div class="form-grid">
+                <div class="input-group">
+                    <label>اسم المدرس</label>
+                    <input type="text" id="teacherName" required class="custom-input" placeholder="مثال: مستر محمد">
+                </div>
+                <div class="input-group">
+                    <label>المادة</label>
+                    <input type="text" id="teacherSubject" required class="custom-input" placeholder="مثال: رياضيات">
+                </div>
+                <div class="input-group">
+                    <label>رقم الهاتف</label>
+                    <input type="text" id="teacherPhone" required class="custom-input" placeholder="01XXXXXXXXX">
+                </div>
+                <div class="input-group">
+                    <label>نسبة السنتر (%)</label>
+                    <input type="number" id="teacherCenterPercentage" class="custom-input" value="20" min="0" max="100">
+                </div>
+            </div>
+            <div class="input-group full-width">
+                <label>ملاحظات</label>
+                <textarea id="teacherNotes" class="custom-input" rows="2" placeholder="أي ملاحظات إضافية..."></textarea>
+            </div>
+            <button type="submit" class="save-btn" style="background-color: #8b5cf6;">حفظ المدرس</button>
+        </form>
+    </div>
+</div>
+
+<!-- نافذة تعديل مدرس -->
+<div id="editTeacherModal" class="modal">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeModal('editTeacherModal')">&times;</span>
+        <h2 style="color: #f59e0b; margin-bottom: 20px;">تعديل بيانات المدرس ✏️</h2>
+        <form id="editTeacherForm">
+            <input type="hidden" id="editTeacherId">
+            <div class="form-grid">
+                <div class="input-group">
+                    <label>اسم المدرس</label>
+                    <input type="text" id="editTeacherName" required class="custom-input">
+                </div>
+                <div class="input-group">
+                    <label>المادة</label>
+                    <input type="text" id="editTeacherSubject" required class="custom-input">
+                </div>
+                <div class="input-group">
+                    <label>رقم الهاتف</label>
+                    <input type="text" id="editTeacherPhone" required class="custom-input">
+                </div>
+                <div class="input-group">
+                    <label>نسبة السنتر (%)</label>
+                    <input type="number" id="editTeacherCenterPercentage" class="custom-input" min="0" max="100">
+                </div>
+            </div>
+            <div class="input-group full-width">
+                <label>ملاحظات</label>
+                <textarea id="editTeacherNotes" class="custom-input" rows="2"></textarea>
+            </div>
+            <button type="submit" class="save-btn" style="background-color: #f59e0b;">حفظ التعديلات</button>
+        </form>
+    </div>
+</div>
+
+    
+
+
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+
+<script src="assistant-enc.js?v=100"></script>
+<script src="script.js"></script>
+</body>
+</html>
